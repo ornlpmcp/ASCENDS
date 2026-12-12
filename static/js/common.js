@@ -26,6 +26,14 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    // Ask before destructive submits: <form data-confirm="Question?">.
+    // (Inline onsubmit handlers are blocked by the page's Content-Security-Policy.)
+    document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+      form.addEventListener("submit", function (e) {
+        if (!window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
+      });
+    });
+
     // Attach submit handlers to all slow forms
     document.querySelectorAll("form[data-loading]").forEach(function (form) {
       form.addEventListener("submit", function () {

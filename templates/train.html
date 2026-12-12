@@ -2,441 +2,270 @@
 {% block title %}ASCENDS — Train{% endblock %}
 
 {% block content %}
-<div class="train-page">
-  <section class="panel">
-    <h2>Train</h2>
-    {% if not ws_id %}
-      <div id="workspace-guidance" class="notice notice-info">
-        Please start from the Correlation step to upload data and select features.
-        <a href="/correlation">Go to Correlation</a>
-      </div>
-    {% endif %}
+{% set disabled_attr = 'disabled aria-describedby=workspace-guidance' if not ws_id else '' %}
+{% set current_task = (train_params['task'] if train_params and 'task' in train_params else 'r') %}
+{% set current_seed = (train_params['seed'] if train_params and 'seed' in train_params else 42) %}
+{% set current_resample = (train_params['resample'] if train_params and 'resample' in train_params else False) %}
+{% set current_model = (train_params['model'] if train_params and 'model' in train_params else 'rf') %}
+{% set current_ts = (train_params['test_size'] if train_params and 'test_size' in train_params else 0.20) %}
 
-    <!-- Top row: Feature columns | Training | SHAP -->
-    <div class="train-top">
+<div class="step-page train-page">
+  {% set page_step, page_title = 2, "Train" %}
+  {% set page_question = "Can a model learn " ~ (target if target else "your target") ~ " from your inputs, and does it hold up on rows it has not seen?" %}
+  {% include "_page_head.html" %}
 
-      <!-- All Columns -->
-      <div class="pane">
-        <div class="card">
-          <div class="card-title">All Columns</div>
-          <div class="card-body train-pane-scroll">
-            <form action="/train/select" method="post">
-              {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+  {% if not ws_id %}
+    <div id="workspace-guidance" class="notice notice-info">
+      Start in Explore to load a CSV and choose a target and inputs.
+      <a href="/correlation">Go to Explore</a>
+    </div>
+  {% endif %}
 
-              <div class="toolbar inline">
-                <button class="btn btn-sm" type="submit" name="action" value="select_all" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>Select all</button>
-                <button class="btn btn-sm" type="submit" name="action" value="select_none" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>Select none</button>
-              </div>
-
-              <div class="subcard">
-                <strong>Columns ({{ all_columns|length if all_columns else 0 }})</strong>
-                <div class="mt-8">
-                  <ul class="list">
-                    {% for c in all_columns or [] %}
-                      <li>
-                        <label>
-                          <input type="checkbox" name="columns" value="{{ c }}"
-                                 {% if selected and c in selected %}checked{% endif %}
-                                 {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-                          {{ c }}
-                        </label>
-                      </li>
-                    {% endfor %}
-                  </ul>
-                </div>
-              </div>
-
-              <div class="mt-8">
-                <label for="target-choice"><strong>Target choice:</strong></label>
-                <select id="target-choice" name="target_choice" class="select" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-                  {% for c in all_columns or [] %}
-                    <option value="{{ c }}" {% if target and target == c %}selected{% endif %}>{{ c }}</option>
-                  {% endfor %}
-                </select>
-                <button class="btn btn-sm" type="submit" name="action" value="set_target" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>Set target</button>
-              </div>
-
-              <div class="toolbar inline mt-8">
-                <button class="btn btn-sm" type="submit" name="action" value="to_inputs" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>→ Use selected as inputs</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-
-      <!-- Input / Target -->
-      <div class="pane">
-        <div class="card">
-          <div class="card-title">Input / Target</div>
-          <div class="card-body train-pane-scroll">
-            <div>
-              <strong>Target:</strong> {{ target if target else "(not set)" }}
-              {% if ws_id and target %}<small>(from Correlation step)</small>{% endif %}
-            </div>
-
-            <form action="/train/select" method="post" class="mt-8">
-              {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
-              <div>
-                <strong>Inputs ({{ inputs|length if inputs else 0 }}):</strong>
-                {% if ws_id and inputs %}<small>(from Correlation step)</small>{% endif %}
-              </div>
-              {% if inputs %}
-                <ul class="list">
-                  {% for c in inputs %}
-                    <li><label><input type="checkbox" name="rm_inputs" value="{{ c }}"> {{ c }}</label></li>
-                  {% endfor %}
-                </ul>
-                <button class="btn btn-sm" type="submit" name="action" value="remove_inputs" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>Remove selected</button>
-              {% else %}
-                <em>No inputs selected.</em>
-              {% endif %}
-            </form>
-          </div>
-        </div>
-      </div>
-
-      <!-- Training -->
-      <div class="pane">
-        <div class="card">
-            <div class="card-title">Training</div>
-            <div class="card-body train-accuracy-body">
-              {% set current_task = (train_params['task'] if train_params and 'task' in train_params else 'r') %}
-              {% set current_seed = (train_params['seed'] if train_params and 'seed' in train_params else 42) %}
-              {% set current_resample = (train_params['resample'] if train_params and 'resample' in train_params else False) %}
-
-              {% if data_checks %}
-                {% set n_warn = data_checks|selectattr('level', 'equalto', 'warning')|list|length %}
-                <details class="data-check" {% if n_warn %}open{% endif %}>
-                  <summary>Data check: {% if n_warn %}{{ n_warn }} warning{{ 's' if n_warn != 1 }}{% else %}looks usable{% endif %}</summary>
-                  <ul>
-                    {% for item in data_checks %}
-                      <li class="data-check-{{ item.level }}">{{ item.message }}</li>
-                    {% endfor %}
-                  </ul>
-                </details>
-              {% endif %}
-              <form action="/train/run" method="post" class="acc-toolbar" data-loading="true" data-loading-msg="Training model with cross-validation… (~30s for small datasets)">
-                {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
-
-                <strong>Task:</strong>
-                <label>
-                  <input type="radio" name="task" value="r"
-                         {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}
-                         {% if current_task and current_task == 'r' %}checked{% endif %}> Regression
-                </label>
-                <label>
-                  <input type="radio" name="task" value="c"
-                         {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}
-                         {% if current_task and current_task == 'c' %}checked{% endif %}> Classification
-                </label>
-
-                <label for="train-model"><strong>Model:</strong></label>
-                {% set current_model = (train_params['model'] if train_params and 'model' in train_params else 'rf') %}
-                <select id="train-model" class="select" name="model" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-                  {% for m in model_lineup %}
-                    <option value="{{ m.key }}"
-                            data-tasks="{{ m.tasks|join(' ') }}"
-                            data-label-r="{{ m.label }}"
-                            data-label-c="{{ m.classification_label }}"
-                            data-note="{{ m.when_to_use }}"
-                            {% if current_task not in m.tasks %}hidden disabled{% endif %}
-                            {% if current_model == m.key %}selected{% endif %}>{{ m.classification_label if current_task == 'c' else m.label }}</option>
-                  {% endfor %}
-                </select>
-
-                <strong>Test size:</strong>
-                {% set current_ts = (train_params['test_size'] if train_params and 'test_size' in train_params else 0.20) %}
-                <input class="input" type="number" name="test_size" min="0.05" max="0.5" step="0.05"
-                       value="{{ '%.2f'|format(current_ts|float) }}" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-
-                <strong>Seed:</strong>
-                <input class="input" type="number" name="seed" min="0" step="1"
-                       value="{{ current_seed }}" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-
-                <label title="Use a fresh time-based seed each run">
-                  <input type="checkbox" name="resample" {% if current_resample %}checked{% endif %}
-                         {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-                  Resample each run
-                </label>
-
-                <button class="btn btn-sm btn-primary" type="submit" {% if not ws_id or not target or not inputs %}disabled{% if not ws_id %} aria-describedby="workspace-guidance"{% endif %}{% endif %}>
-                  Train
-                </button>
-              </form>
-              <p id="model-note" class="model-note">{% for m in model_lineup %}{% if m.key == current_model %}{{ m.when_to_use }}{% endif %}{% endfor %}</p>
-              <script src="/static/js/train-model.js" defer></script>
-
-              {% if train_error %}
-                <div class="notice notice-error">
-                  <strong>Error:</strong> {{ train_error }}
-                  {% if error_recovery_url %}
-                    <div class="mt-2"><a class="btn btn-sm btn-ghost" href="{{ error_recovery_url }}">{{ error_recovery_label }}</a></div>
-                  {% endif %}
-                </div>
-              {% endif %}
-              {% if notices %}
-                {% for item in notices %}
-                  <div class="notice notice-{{ item.level }}">{{ item.message }}</div>
-                {% endfor %}
-              {% endif %}
-
-              {% if metrics_train and metrics_test %}
-                <div class="subcard">
-                  <strong>Metrics</strong>
-                  <div class="mt-8">
-                    <ul class="list">
-                      <li>
-                        <em>Train</em> —
-                        {% for k, v in metrics_train.items() %}
-                          {{ k }}={{ "%.4f"|format(v|float) }}{% if not loop.last %}, {% endif %}
-                        {% endfor %}
-                      </li>
-                      <li>
-                        <em>Test</em> —
-                        {% for k, v in metrics_test.items() %}
-                          <abbr title="{{ metric_help[k] if metric_help and metric_help.get(k) else '' }}">{{ k }}</abbr>={{ "%.4f"|format(v|float) }}
-                          {# Scale-dependent metrics (MAE, RMSE) have no verdict on their own; the Baseline line gives them meaning. #}
-                          {% if metric_interpretation and metric_interpretation.metrics.get(k) and metric_interpretation.metrics[k].label != 'N/A' %}
-                            <span class="metric-badge metric-badge-{{ metric_interpretation.metrics[k].tone }}">{{ metric_interpretation.metrics[k].label }}</span>
-                          {% endif %}
-                          {% if not loop.last %}, {% endif %}
-                        {% endfor %}
-                      </li>
-                      {% if metrics_baseline %}
-                      <li class="metric-baseline">
-                        <em>Baseline</em> <small>({{ 'always predict the most common class' if train_params and train_params.task == 'c' else 'always predict the training mean' }})</small> —
-                        {% for k, v in metrics_baseline.items() %}
-                          {{ k }}={{ "%.4f"|format(v|float) }}{% if not loop.last %}, {% endif %}
-                        {% endfor %}
-                      </li>
-                      {% endif %}
-                    </ul>
-                  </div>
-                  {% if metric_interpretation %}
-                    <div class="notice notice-info">
-                      <strong>Overall:</strong> {{ metric_interpretation.overall.label }}.
-                      {{ metric_interpretation.overall.note }}
-                    </div>
-                  {% endif %}
-                  {% if metric_explanations %}
-                    {% include "_metric_explanations.html" %}
-                  {% endif %}
-                  {% if cv_summary_text %}
-                    <div class="notice notice-info">
-                      <strong>{{ cv_summary_text }}</strong>
-                    </div>
-                  {% endif %}
-                  <em>Training completed and metrics are computed.</em>
-                </div>
-              {% endif %}
-
-              <div class="plot-box">
-                {% if parity_img_url %}
-                  <img src="{{ parity_img_url }}" alt="Parity plot">
-                {% else %}
-                  <em>Parity plot with embedded metrics will render here after training.</em>
-                {% endif %}
-              </div>
-              {% if residual_img_url %}
-                <div class="plot-box mt-2">
-                  <img src="{{ residual_img_url }}" alt="Residual plot">
-                </div>
-              {% endif %}
-              {% if parity_img_url and ws_id %}
-                <div class="learning-curve mt-2">
-                  {% if learning_curve_url %}
-                    <div class="plot-box"><img src="{{ learning_curve_url }}" alt="Learning curve"></div>
-                    <div class="notice notice-info">{{ learning_curve_advice }}</div>
-                  {% else %}
-                    <form action="/train/learning-curve" method="post" class="form-row">
-                      <input type="hidden" name="ws_id" value="{{ ws_id }}">
-                      <button class="btn btn-sm" type="submit">Would more experiments help?</button>
-                      <small class="muted">Retrains on growing subsets of the training rows (learning curve).</small>
-                    </form>
-                  {% endif %}
-                </div>
-                <div class="model-compare mt-2">
-                  {% if comparison %}
-                    {% include "_model_comparison.html" %}
-                  {% else %}
-                    <form action="/train/compare" method="post" class="form-row">
-                      <input type="hidden" name="ws_id" value="{{ ws_id }}">
-                      <button class="btn btn-sm" type="submit">Compare all models</button>
-                      <small class="muted">Same rows, same split, every model in the lineup.</small>
-                    </form>
-                  {% endif %}
-                </div>
-              {% endif %}
-              {% if plot_guidance %}
-                <div class="notice notice-info">{{ plot_guidance }}</div>
-              {% endif %}
-
-              <div class="save-strip mt-2">
-                {% if save_ok %}
-                  <div class="notice notice-success"><strong>{{ save_ok }}</strong></div>
-                {% endif %}
-                {% if train_error %}
-                  <div class="notice notice-error">
-                    <strong>{{ train_error }}</strong>
-                    {% if error_recovery_url %}
-                      <div class="mt-2"><a class="btn btn-sm btn-ghost" href="{{ error_recovery_url }}">{{ error_recovery_label }}</a></div>
-                    {% endif %}
-                  </div>
-                {% endif %}
-                <form action="/train/save" method="post" class="form-row">
-                  {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
-                  <label for="save-name"><strong>Name:</strong></label>
-                  <input id="save-name" name="save_name" class="input" type="text" placeholder="e.g., my_best_model">
-                  <button class="btn btn-sm btn-primary" type="submit" {% if not parity_img_url %}disabled{% endif %}>Save Model</button>
-                </form>
-                {% if parity_img_url and ws_id %}
-                <a class="btn btn-sm btn-ghost mt-1" href="/train/report?ws_id={{ ws_id }}" target="_blank">View Report</a>
-                {% endif %}
-              </div>
-            </div>
-        </div>
-      </div>
-
-      <!-- SHAP -->
-      <div class="pane">
-        <div class="card">
-          <div class="card-title">SHAP (SHapley Additive exPlanations)</div>
-          <div class="card-body train-accuracy-body">
-            <form action="/train/shap" method="post" class="form-row mb-2" data-loading="true" data-loading-msg="Computing SHAP values… (can take 30s+ for large datasets)">
-              {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
-              <label for="shap-samples"><strong>SHAP samples:</strong></label>
-              <input id="shap-samples" name="max_samples" class="input" type="number" min="50" max="5000" step="50" value="300">
-              <label for="shap-view"><strong>View:</strong></label>
-              <select id="shap-view" name="shap_view" class="input">
-                <option value="default" {% if shap_view != "ascends" %}selected{% endif %}>SHAP Beeswarm (default)</option>
-                <option value="ascends" {% if shap_view == "ascends" %}selected{% endif %}>ASCENDS Bar</option>
-              </select>
-              <button class="btn btn-sm btn-primary" type="submit" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>Run SHAP</button>
-            </form>
-            {% if shap_warning %}
-              <div class="notice notice-warning">
-                <strong>SHAP Warning:</strong> {{ shap_warning }}
-              </div>
-            {% endif %}
-            <div class="notice notice-info">
-              <abbr title="SHAP is a feature contribution estimate for individual model predictions.">SHAP</abbr> helps explain which features influence predictions.
-            </div>
-
-            <div class="plot-box shap-box mt-2">
-              {% if shap_img_url %}
-                <img src="{{ shap_img_url }}" alt="SHAP importance plot">
-              {% else %}
-                <em>Run SHAP to generate feature importance plot.</em>
-              {% endif %}
-            </div>
-
-            {% if shap_rows %}
-              <div class="subcard mt-2">
-                <strong>Top SHAP Features</strong>
-                <table class="table table-compact mt-2">
-                  <thead>
-                    <tr>
-                      <th>Feature</th>
-                      <th>Importance</th>
-                      <th>Effect of a higher value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                  {% for row in shap_rows %}
-                    <tr>
-                      <td>{{ row.feature }}</td>
-                      <td>{{ "%.3g"|format(row.importance) }}</td>
-                      <td class="shap-direction shap-direction-{{ row.direction or 'none' }}">{{ row.direction_text or '—' }}</td>
-                    </tr>
-                  {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-
-    </div> <!-- /train-top -->
-
-    <!-- Bottom row -->
-    <div class="train-bottom">
-      <div class="pane">
-        <div class="card">
-          <div class="card-title">ML Models</div>
-          <div class="card-body">
-            {% if delete_confirm %}
-              <div class="notice notice-warning">
-                <strong>{{ delete_confirm.message }}</strong>
-                <form action="/train/delete/confirm" method="post" class="toolbar mt-2">
-                  <input type="hidden" name="run_name" value="{{ delete_confirm.run_name }}">
-                  {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
-                  <button class="btn btn-sm btn-danger" type="submit">Confirm Delete</button>
-                  <a class="btn btn-sm" href="/train{% if ws_id %}?ws_id={{ ws_id }}{% endif %}">Cancel</a>
-                </form>
-              </div>
-            {% endif %}
-            {% if saved_runs %}
-              <table class="table table-compact">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Model</th>
-                    <th>Task</th>
-                    <th>Target</th>
-                    <th>Inputs</th>
-                    <th>Test R² / MAE / RMSE</th>
-                    <th>Created</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                {% for r in saved_runs %}
-                  <tr>
-                    <td><code>{{ r.name }}</code></td>
-                    <td>{{ r.model or "—" }}</td>
-                    <td>{{ r.task or "r" }}</td>
-                    <td>{{ r.target or "—" }}</td>
-                    <td>
-                      {% if r.inputs %}
-                        {{ r.inputs|length }}&nbsp;feat<br>
-                        <small>{{ r.inputs|join(", ") }}</small>
-                      {% else %}
-                        —
-                      {% endif %}
-                    </td>
-                    <td>
-                      {% set m = r.metrics if r.metrics is defined else r.get('metrics') %}
-                      {% if m %}
-                        R²={{ "%.3f"|format(m["R2"]) if m["R2"] is defined else "—" }},
-                        MAE={{ "%.3f"|format(m["MAE"]) if m["MAE"] is defined else "—" }},
-                        RMSE={{ "%.3f"|format(m["RMSE"]) if m["RMSE"] is defined else "—" }}
-                      {% else %}—{% endif %}
-                    </td>
-                    <td>{{ r.created_at or "—" }}</td>
-                    <td class="actions-cell">
-                      <div class="actions-stack">
-                        <a class="btn btn-sm" href="/predict?run={{ r.name }}">Proceed</a>
-                        <a class="btn btn-sm" href="/runs/{{ r.name }}/report.html" target="_blank">Report</a>
-                        <form action="/train/delete" method="post">
-                          <input type="hidden" name="run_name" value="{{ r.name }}">
-                          {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
-                          <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-                        </form>
-                      </div>
-                    </td>
-                  </tr>
-                {% endfor %}
-                </tbody>
-              </table>
-            {% else %}
-              <em>No saved models yet.</em>
-            {% endif %}
-          </div>
-        </div>
+  <!-- 1. Data -->
+  <section class="step-card" aria-labelledby="train-data-title">
+    <h2 id="train-data-title" class="step-card-title"><span class="step-card-num">1</span> Data</h2>
+    <div class="data-summary">
+      <div><span class="data-summary-label">Target</span> <strong>{{ target if target else "(not set)" }}</strong></div>
+      <div>
+        <span class="data-summary-label">Inputs ({{ inputs|length if inputs else 0 }})</span>
+        {% if inputs %}
+          <ul class="chip-list">
+            {% for c in inputs %}<li class="chip">{{ c }}</li>{% endfor %}
+          </ul>
+        {% else %}
+          <em>No inputs selected.</em>
+        {% endif %}
       </div>
     </div>
 
+    <details class="edit-columns" {% if ws_id and (not target or not inputs) %}open{% endif %}>
+      <summary>Change inputs or target</summary>
+      <div class="edit-columns-grid">
+        <form action="/train/select" method="post">
+          {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+          <strong>All columns ({{ all_columns|length if all_columns else 0 }})</strong>
+          <div class="toolbar inline mt-1">
+            <button class="btn btn-sm" type="submit" name="action" value="select_all" {{ disabled_attr }}>Select all</button>
+            <button class="btn btn-sm" type="submit" name="action" value="select_none" {{ disabled_attr }}>Select none</button>
+          </div>
+          <ul class="check-list">
+            {% for c in all_columns or [] %}
+              <li><label><input type="checkbox" name="columns" value="{{ c }}" {% if selected and c in selected %}checked{% endif %} {{ disabled_attr }}> {{ c }}</label></li>
+            {% endfor %}
+          </ul>
+          <div class="toolbar inline">
+            <button class="btn btn-sm" type="submit" name="action" value="to_inputs" {{ disabled_attr }}>Use checked as inputs</button>
+          </div>
+          <div class="toolbar inline mt-1">
+            <label for="target-choice">Target:</label>
+            <select id="target-choice" name="target_choice" class="select" {{ disabled_attr }}>
+              {% for c in all_columns or [] %}
+                <option value="{{ c }}" {% if target and target == c %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm" type="submit" name="action" value="set_target" {{ disabled_attr }}>Set target</button>
+          </div>
+        </form>
+
+        <form action="/train/select" method="post">
+          {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+          <strong>Current inputs</strong>
+          {% if inputs %}
+            <ul class="check-list">
+              {% for c in inputs %}
+                <li><label><input type="checkbox" name="rm_inputs" value="{{ c }}"> {{ c }}</label></li>
+              {% endfor %}
+            </ul>
+            <button class="btn btn-sm" type="submit" name="action" value="remove_inputs" {{ disabled_attr }}>Remove checked</button>
+          {% else %}
+            <p><em>No inputs selected.</em></p>
+          {% endif %}
+        </form>
+      </div>
+    </details>
+
+    {% if data_checks %}
+      {% set n_warn = data_checks|selectattr('level', 'equalto', 'warning')|list|length %}
+      <details class="data-check" {% if n_warn %}open{% endif %}>
+        <summary>Data check: {% if n_warn %}{{ n_warn }} warning{{ 's' if n_warn != 1 }}{% else %}looks usable{% endif %}</summary>
+        <ul>
+          {% for item in data_checks %}
+            <li class="data-check-{{ item.level }}">{{ item.message }}</li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+  </section>
+
+  <!-- 2. Settings -->
+  <section class="step-card" aria-labelledby="train-settings-title">
+    <h2 id="train-settings-title" class="step-card-title"><span class="step-card-num">2</span> Model and settings</h2>
+    <form action="/train/run" method="post" class="settings-form" data-loading="true" data-loading-msg="Training model with cross-validation… (~30s for small datasets)">
+      {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+
+      <fieldset class="field">
+        <legend>Task</legend>
+        <label><input type="radio" name="task" value="r" {{ disabled_attr }} {% if current_task == 'r' %}checked{% endif %}> Regression</label>
+        <label><input type="radio" name="task" value="c" {{ disabled_attr }} {% if current_task == 'c' %}checked{% endif %}> Classification</label>
+        <small class="field-help">Regression predicts a number (strength, life). Classification predicts a category (pass/fail, phase).</small>
+      </fieldset>
+
+      <div class="field">
+        <label for="train-model">Model</label>
+        <select id="train-model" class="select" name="model" {{ disabled_attr }}>
+          {% for m in model_lineup %}
+            <option value="{{ m.key }}"
+                    data-tasks="{{ m.tasks|join(' ') }}"
+                    data-label-r="{{ m.label }}"
+                    data-label-c="{{ m.classification_label }}"
+                    data-note="{{ m.when_to_use }}"
+                    {% if current_task not in m.tasks %}hidden disabled{% endif %}
+                    {% if current_model == m.key %}selected{% endif %}>{{ m.classification_label if current_task == 'c' else m.label }}</option>
+          {% endfor %}
+        </select>
+        <small id="model-note" class="field-help model-note">{% for m in model_lineup %}{% if m.key == current_model %}{{ m.when_to_use }}{% endif %}{% endfor %}</small>
+      </div>
+
+      <div class="field">
+        <label for="train-test-size">Test size</label>
+        <input id="train-test-size" class="input" type="number" name="test_size" min="0.05" max="0.5" step="0.05" value="{{ '%.2f'|format(current_ts|float) }}" {{ disabled_attr }}>
+        <small class="field-help">Share of rows hidden from training and used only for the final score. 0.2 is a common choice; small datasets need enough test rows to mean anything.</small>
+      </div>
+
+      <div class="field">
+        <label for="train-seed">Seed</label>
+        <input id="train-seed" class="input" type="number" name="seed" min="0" step="1" value="{{ current_seed }}" {{ disabled_attr }}>
+        <small class="field-help">Fixes which rows go to test, so reruns and the CLI give the same numbers. Change it to see how much the score depends on the luck of the split.</small>
+      </div>
+
+      <div class="field">
+        <label><input type="checkbox" name="resample" {% if current_resample %}checked{% endif %} {{ disabled_attr }}> Resample each run</label>
+        <small class="field-help">Use a new random split every time to see the spread of scores. Leave it off to compare models fairly.</small>
+      </div>
+
+      <div class="settings-actions">
+        <button class="btn btn-primary" type="submit" {% if not ws_id or not target or not inputs %}disabled{% if not ws_id %} aria-describedby="workspace-guidance"{% endif %}{% endif %}>Train</button>
+      </div>
+    </form>
+    <script src="/static/js/train-model.js" defer></script>
+
+    {% if train_error %}
+      <div class="notice notice-error">
+        <strong>Error:</strong> {{ train_error }}
+        {% if error_recovery_url %}
+          <div class="mt-2"><a class="btn btn-sm btn-ghost" href="{{ error_recovery_url }}">{{ error_recovery_label }}</a></div>
+        {% endif %}
+      </div>
+    {% endif %}
+    {% for item in notices or [] %}
+      <div class="notice notice-{{ item.level }}">{{ item.message }}</div>
+    {% endfor %}
+  </section>
+
+  <!-- 3. Result -->
+  {% if metrics_train and metrics_test %}
+  <section class="step-card" aria-labelledby="train-result-title">
+    <h2 id="train-result-title" class="step-card-title"><span class="step-card-num">3</span> Result</h2>
+    {% if metric_interpretation %}
+      <p class="verdict-line">
+        <span class="metric-badge metric-badge-{{ metric_interpretation.overall.tone }}">{{ metric_interpretation.overall.label }}</span>
+        {{ metric_interpretation.overall.note }}
+      </p>
+    {% endif %}
+    {% include "_metrics_table.html" %}
+    {% if cv_summary_text %}<p class="cv-line">{{ cv_summary_text }}</p>{% endif %}
+    {% if metric_explanations %}{% include "_metric_explanations.html" %}{% endif %}
+
+    <div class="plot-grid">
+      <figure class="plot-box">
+        {% if parity_img_url %}<img src="{{ parity_img_url }}" alt="{{ 'Confusion matrix' if current_task == 'c' else 'Parity plot' }}">{% endif %}
+        {% if plot_guidance %}<figcaption>{{ plot_guidance }}</figcaption>{% endif %}
+      </figure>
+      {% if residual_img_url %}
+        <figure class="plot-box">
+          <img src="{{ residual_img_url }}" alt="Residual plot">
+          <figcaption>Residuals should look like random noise around zero.</figcaption>
+        </figure>
+      {% endif %}
+    </div>
+
+    <div class="save-strip">
+      {% if save_ok %}<div class="notice notice-success"><strong>{{ save_ok }}</strong></div>{% endif %}
+      <form action="/train/save" method="post" class="form-row">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+        <label for="save-name">Save as</label>
+        <input id="save-name" name="save_name" class="input" type="text" placeholder="e.g., my_best_model">
+        <button class="btn btn-sm" type="submit" {% if not parity_img_url %}disabled{% endif %}>Save model</button>
+        {% if ws_id %}<a class="btn btn-sm btn-ghost" href="/train/report?ws_id={{ ws_id }}" target="_blank">View report</a>{% endif %}
+      </form>
+      <small class="field-help">Save the model to use it in Plan next.</small>
+    </div>
+
+    {% if ws_id %}
+      <a class="next-step" href="/understand?ws_id={{ ws_id }}">
+        <span class="next-step-label">Next: 3 Understand</span>
+        <span>Should you trust it, and which inputs drive it? Compare models and check whether more experiments would help.</span>
+      </a>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- Saved models -->
+  <section class="step-card" aria-labelledby="saved-title">
+    <h2 id="saved-title" class="step-card-title">Saved models</h2>
+    {% if delete_confirm %}
+      <div class="notice notice-warning">
+        <strong>{{ delete_confirm.message }}</strong>
+        <form action="/train/delete/confirm" method="post" class="toolbar mt-2">
+          <input type="hidden" name="run_name" value="{{ delete_confirm.run_name }}">
+          {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+          <button class="btn btn-sm btn-danger" type="submit">Confirm delete</button>
+          <a class="btn btn-sm" href="/train{% if ws_id %}?ws_id={{ ws_id }}{% endif %}">Cancel</a>
+        </form>
+      </div>
+    {% endif %}
+    {% if saved_runs %}
+      <div class="table-scroll">
+      <table class="table table-compact">
+        <thead>
+          <tr>
+            <th>Name</th><th>Model</th><th>Task</th><th>Target</th><th>Inputs</th><th>Test score</th><th>Created</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in saved_runs %}
+          {% set m = r.metrics if r.metrics is defined else r.get('metrics') %}
+          <tr>
+            <td><code>{{ r.name }}</code></td>
+            <td>{{ r.model or "—" }}</td>
+            <td>{{ r.task or "r" }}</td>
+            <td>{{ r.target or "—" }}</td>
+            <td>{% if r.inputs %}<span title="{{ r.inputs|join(', ') }}">{{ r.inputs|length }} inputs</span>{% else %}—{% endif %}</td>
+            <td>
+              {% if m and m["R2"] is defined %}R² {{ "%.3f"|format(m["R2"]) }}{% if m["MAE"] is defined %}, MAE {{ "%.3g"|format(m["MAE"]) }}{% endif %}
+              {% elif m and m["Accuracy"] is defined %}Accuracy {{ "%.3f"|format(m["Accuracy"]) }}{% if m["F1"] is defined %}, F1 {{ "%.3f"|format(m["F1"]) }}{% endif %}
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ r.created_at or "—" }}</td>
+            <td class="actions-cell">
+              <div class="actions-stack">
+                <a class="btn btn-sm" href="/predict?run={{ r.name }}">Plan next</a>
+                <a class="btn btn-sm" href="/runs/{{ r.name }}/report.html" target="_blank">Report</a>
+                <form action="/train/delete" method="post">
+                  <input type="hidden" name="run_name" value="{{ r.name }}">
+                  {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+                  <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}
+      <p><em>No saved models yet.</em></p>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

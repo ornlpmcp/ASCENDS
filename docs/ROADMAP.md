@@ -121,11 +121,11 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ### 2C. Consistent UI
 
-- [ ] **P2-09 Rename steps to the loop** — Tabs and page titles become Explore / Train / Understand / Plan next to match Home.
-- [ ] **P2-10 Apply the Home visual language to every page** — Same type scale, colors, buttons, and card style on Correlation, Train, Predict, and report. *(UI refresh pass carried over from TODO)*
-- [ ] **P2-11 Train page reads top to bottom** — Replace the four side-by-side panels with setup → result → explanation order.
-- [ ] **P2-12 Tooltips for setup choices** — Test size, seed, and "Resample each run" explain what they do and why they matter.
-- [ ] **P2-13 Hide absolute file paths** — Correlation shows `/Users/...` for the loaded file; show the file name only.
+- [x] **P2-09 Rename steps to the loop** — Tabs and page titles become Explore / Train / Understand / Plan next to match Home.
+- [x] **P2-10 Apply the Home visual language to every page** — Same type scale, colors, buttons, and card style on Correlation, Train, Predict, and report. *(UI refresh pass carried over from TODO)*
+- [x] **P2-11 Train page reads top to bottom** — Replace the four side-by-side panels with setup → result → explanation order.
+- [x] **P2-12 Tooltips for setup choices** — Test size, seed, and "Resample each run" explain what they do and why they matter.
+- [x] **P2-13 Hide absolute file paths** — Correlation shows `/Users/...` for the loaded file; show the file name only.
 
 ### 2D. Front-end stack (supports 2B and 2C)
 

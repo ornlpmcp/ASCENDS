@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% block title %}ASCENDS — Correlation{% endblock %}
+{% block title %}ASCENDS — Explore{% endblock %}
 {% block content %}
+<div class="step-page">
+{% set page_step, page_title = 1, "Explore" %}
+{% set page_question = "Which inputs move " ~ (target if target else "your output") ~ " at all, and how?" %}
+{% include "_page_head.html" %}
 <section class="panel">
-  <h2>Correlation</h2>
 
   <!-- Upload form -->
   <form
@@ -10,13 +13,13 @@
     action="/correlation/upload"
     method="post"
     enctype="multipart/form-data"
-    {% if ws_id %}onsubmit="return confirm('Uploading a new CSV will reset your current selections. Continue?');"{% endif %}
+    {% if ws_id %}data-confirm="Uploading a new CSV will reset your current selections. Continue?"{% endif %}
   >
     <label>Upload CSV:</label>
     <input type="file" name="csvfile" accept=".csv">
     <button class="btn btn-sm" type="submit">Preview</button>
     {% if csv_path %}
-      <span class="ml-2"><strong>Loaded:</strong> {{ csv_path }}</span>
+      <span class="ml-2"><strong>Loaded:</strong> {{ csv_path|basename }}</span>
     {% endif %}
   </form>
 
@@ -278,5 +281,6 @@
     </div>
   </div>
 </section>
+</div>
 <script src="/static/js/feature-scatter.js" defer></script>
 {% endblock content %}

@@ -180,98 +180,11 @@ nav a:hover { color:var(--accent); }
   object-fit: contain;
 }
 
-/* (Optional) make the accuracy area a bit shorter so things feel tighter */
-.train-page .train-accuracy-body {
-  min-height: 52vh;   /* was 60vh */
-}
+/* Train page: saved-model actions stay on one line. */
+.actions-cell { white-space: nowrap; }
+.actions-stack { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: nowrap; }
+.actions-stack .btn { white-space: nowrap; }
 
-.train-page .train-top {
-  display: grid;
-  grid-template-columns: minmax(170px, 12%) minmax(180px, 13%) minmax(360px, 37.5%) minmax(360px, 37.5%);
-  gap: var(--space-3);
-  align-items: stretch;
-}
-
-.train-page .train-bottom {
-  display: grid;
-  grid-template-columns: 100%;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.train-page .pane { min-width: 0; }
-
-.train-page .train-pane-scroll {
-  height: 60vh;
-  overflow: auto;
-}
-
-.train-page .train-accuracy-body {
-  min-height: 60vh;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.train-page .acc-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.train-page .plot-box {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed rgba(0,0,0,0.15);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-
-/* SHAP plot should use horizontal space aggressively for readability. */
-.train-page .shap-box {
-  align-items: stretch;
-  justify-content: flex-start;
-  padding: 10px;
-}
-.train-page .shap-box img {
-  width: 100%;
-  max-width: 100%;
-  max-height: none;
-  height: auto;
-  margin: 0;
-  object-fit: contain;
-}
-
-.train-page .save-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.train-page .actions-cell {
-  white-space: nowrap;
-}
-
-.train-page .actions-stack {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: nowrap;
-}
-
-.train-page .actions-stack .btn {
-  white-space: nowrap;
-}
-
-@media (max-width: 760px) {
-  .train-page .train-top { grid-template-columns: 100%; }
-  .train-page .train-bottom { grid-template-columns: 100%; }
-  .train-page .train-pane-scroll { height: auto; }
-  .train-page .train-accuracy-body { min-height: auto; }
-}
 .panel { padding:var(--space-4); border:1px solid var(--color-gray-200); border-radius:var(--radius-lg); background:var(--color-gray-50); }
 
 .tabs {
@@ -969,3 +882,128 @@ nav a:hover { color:var(--accent); }
   .home-btn, .home-sample { transition: none; }
   .home-btn:hover { transform: none; }
 }
+
+/* =====================================================================
+   Step pages (Explore / Train / Understand / Plan next)
+   Same visual language as Home: soft header, rounded cards, pill buttons.
+   ===================================================================== */
+.step-page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-5); }
+.page-head {
+  padding: clamp(1rem, 3vw, 1.75rem) clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--color-primary-100);
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fbfdff 0%, var(--color-primary-50) 100%);
+}
+.page-head-amber {
+  border-color: var(--color-accent-200);
+  background: linear-gradient(135deg, #fffdf7 0%, var(--color-accent-50) 100%);
+}
+.page-eyebrow {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-primary-700);
+}
+.page-head-amber .page-eyebrow { color: var(--color-accent-700); }
+.page-title { margin: 0; font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; letter-spacing: -0.01em; }
+.page-question { margin: var(--space-2) 0 0; max-width: 52rem; color: var(--color-gray-700); font-size: var(--font-size-lg); line-height: 1.5; }
+
+.step-card {
+  padding: var(--space-5);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.step-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-lg);
+}
+.step-card-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+  font-size: var(--font-size-sm);
+}
+
+.data-summary { display: grid; grid-template-columns: minmax(10rem, 0.3fr) 1fr; gap: var(--space-4); align-items: start; }
+.data-summary-label { display: block; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-gray-500); }
+.chip-list { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 0; padding: 0; list-style: none; }
+.chip { padding: 2px 10px; border-radius: 999px; background: var(--color-gray-100); font-size: var(--font-size-sm); }
+
+.edit-columns { margin-top: var(--space-4); }
+.edit-columns > summary, .data-check > summary { cursor: pointer; color: var(--color-primary-700); font-weight: 600; }
+.edit-columns-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); margin-top: var(--space-3); }
+.check-list { max-height: 16rem; overflow: auto; margin: var(--space-2) 0; padding: var(--space-2); list-style: none; border: 1px solid var(--color-gray-200); border-radius: var(--radius-md); }
+.check-list li { padding: 2px 0; }
+.step-card .data-check { margin: var(--space-4) 0 0; }
+
+.settings-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--space-4) var(--space-5); align-items: start; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
+.field > label:first-child, .field legend { font-weight: 600; font-size: var(--font-size-sm); }
+fieldset.field label { margin-right: var(--space-3); }
+.field-help, .step-page .model-note { color: var(--color-gray-600); font-size: var(--font-size-sm); line-height: 1.45; }
+.settings-actions { grid-column: 1 / -1; }
+.step-page .btn { border-radius: 999px; padding: 6px 14px; }
+.step-page .btn-sm { padding: 4px 12px; }
+.step-page .btn-primary { box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2); }
+.settings-actions .btn-primary { padding: 10px 28px; font-size: var(--font-size-base); }
+
+.verdict-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--color-gray-700); }
+.verdict-line .metric-badge { font-size: var(--font-size-sm); padding: 2px 12px; }
+.metrics-table { width: 100%; max-width: 44rem; border-collapse: collapse; }
+.metrics-table th, .metrics-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-gray-100); text-align: left; }
+.metrics-table thead th { font-size: var(--font-size-sm); color: var(--color-gray-600); }
+.cv-line { margin: var(--space-2) 0; color: var(--color-gray-700); font-size: var(--font-size-sm); }
+
+.plot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+.plot-grid .plot-box, .step-card figure.plot-box { margin: 0; }
+.step-card .plot-box {
+  display: block;
+  padding: var(--space-3);
+  border: 1px solid var(--color-gray-100);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+.step-card .plot-box img { width: 100%; max-height: none; height: auto; }
+.step-page .model-note { margin: 0; padding: 0; border: 0; background: none; }
+.step-card figcaption { margin-top: var(--space-1); color: var(--color-gray-600); font-size: var(--font-size-sm); }
+.save-strip { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-gray-100); }
+.table-scroll { overflow-x: auto; }
+.model-summary { margin: 0 0 var(--space-3); }
+
+.next-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-primary-200);
+  border-radius: 14px;
+  background: var(--color-primary-50);
+  color: var(--color-gray-800);
+  text-decoration: none;
+}
+.next-step:hover { border-color: var(--color-primary-500); }
+.next-step-label { font-weight: 700; color: var(--color-primary-700); }
+.next-step-label::after { content: " →"; }
+.next-step-amber { border-color: var(--color-accent-200); background: var(--color-accent-50); }
+.next-step-amber .next-step-label { color: var(--color-accent-700); }
+.next-step-amber:hover { border-color: var(--color-accent-500); }
+
+.tab-accent.active { background: var(--color-accent-50); color: var(--color-accent-700); border-bottom-color: var(--color-accent-600); }
+
+@media (max-width: 760px) {
+  .data-summary, .edit-columns-grid { grid-template-columns: 1fr; }
+  .plot-grid { grid-template-columns: 1fr; }
+}
+.understand-page .shap-box img { max-width: 960px; margin: 0 auto; display: block; }

@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% block title %}ASCENDS — Predict{% endblock %}
+{% block title %}ASCENDS — Plan next{% endblock %}
 {% block content %}
+<div class="step-page">
+{% set page_step, page_title, page_accent = 4, "Plan next", True %}
+{% set page_question = "Which conditions should you test next? Score candidates with a saved model before you spend time and material on them." %}
+{% include "_page_head.html" %}
 <section class="panel">
-  <h2>Predict</h2>
 
   <!-- Top: choose saved model + upload CSV -->
   <div class="card">
@@ -117,4 +120,5 @@
     </div>
   </div>
 </section>
+</div>
 {% endblock %}

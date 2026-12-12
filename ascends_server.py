@@ -8,7 +8,6 @@ from typing import Optional, Dict, Any
 from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 import pandas as pd
-import time
 from urllib.parse import quote
 
 from fastapi import FastAPI
@@ -27,7 +26,6 @@ from ascends.gui_saved_run_routes import create_saved_run_router
 from ascends.gui_train_select_routes import create_train_select_router
 from ascends.gui_train_run_routes import create_train_run_router
 from ascends.core.data import diagnose_dataset
-from ascends.core.explain import importance_table_rows
 from ascends.core.models import lineup_for_display
 from ascends.gui_workflow import build_workflow_steps, create_sample_workspace
 
@@ -79,6 +77,8 @@ class ASCENDSJinja2Templates(Jinja2Templates):
 
 templates = ASCENDSJinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals["model_lineup"] = lineup_for_display()
+# Show file names, never absolute paths, in the GUI (P2-13).
+templates.env.filters["basename"] = lambda value: Path(str(value)).name if value else ""
 
 
 def _manifest_path(ws_id: str) -> Path:
@@ -293,23 +293,11 @@ async def train_page(request: Request, ws_id: Optional[str] = None) -> HTMLRespo
             "shap_view": shap_view,
         })
 
-        # Prefer SHAP's beeswarm view, then fall back to ASCENDS' bar view for older runs.
-        shap_png = STATIC_DIR / "workspace" / ws / "train" / f"shap_importance_{shap_view}.png"
-        legacy_png = STATIC_DIR / "workspace" / ws / "train" / "shap_importance.png"
-        fallback_png = STATIC_DIR / "workspace" / ws / "train" / "shap_importance_ascends.png"
-        shap_csv = _ws_dir(ws) / "train" / "shap_importance.csv"
-        if shap_png.exists():
-            ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{shap_png.name}?ts={int(time.time())}"
-        elif shap_view == "default" and fallback_png.exists():
-            ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{fallback_png.name}?ts={int(time.time())}"
-        elif legacy_png.exists():
-            ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{legacy_png.name}?ts={int(time.time())}"
-        if shap_csv.exists():
-            try:
-                ctx["shap_rows"] = importance_table_rows(pd.read_csv(shap_csv))
-            except Exception as exc:
-                logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
-    # Always include saved runs for the bottom-right pane
+        # Show the last result for this workspace (it lives in memory only).
+        rec = LAST_TRAIN.get(ws)
+        if rec:
+            ctx.update(rec.get("display") or {})
+            ctx["train_params"] = rec.get("params", ctx["train_params"])
     ctx["saved_runs"] = _list_saved_runs()
     return templates.TemplateResponse("train.html", ctx)
 

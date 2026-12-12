@@ -34,7 +34,7 @@
   </a>
   {% for step in workflow_steps %}
     <a href="{{ step.href }}"
-       class="tab{% if step.active %} active{% endif %}{% if step.complete %} complete{% endif %}"
+       class="tab{% if step.active %} active{% endif %}{% if step.complete %} complete{% endif %}{% if step.accent %} tab-accent{% endif %}"
        aria-current="{{ 'page' if step.active else 'false' }}">
       <span class="tab-check" aria-hidden="true">{% if step.complete %}✓{% endif %}</span>
       <span class="tab-label">{{ step.label }}</span>

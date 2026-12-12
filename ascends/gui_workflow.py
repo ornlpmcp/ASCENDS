@@ -19,7 +19,7 @@ def build_workflow_steps(
     trained: bool = False,
     prediction_done: bool = False,
 ) -> list[dict[str, Any]]:
-    """Return display state for the three-step ASCENDS GUI workflow."""
+    """Return display state for the four-step loop: Explore, Train, Understand, Plan next."""
     mf = manifest or {}
     inputs = mf.get("inputs") or []
     target = mf.get("target")
@@ -27,27 +27,37 @@ def build_workflow_steps(
     has_saved_run = bool(saved_runs)
     has_training_result = bool(trained)
 
+    understand_paths = ("/understand", "/train/shap", "/train/learning-curve", "/train/compare")
+    on_understand = path.startswith(understand_paths)
     return [
         {
-            "label": "Step 1: Correlation",
-            "short_label": "Correlation",
+            "label": "1 Explore",
+            "short_label": "Explore",
             "href": f"/correlation?ws_id={ws_id}" if ws_id else "/correlation",
             "active": path.startswith("/correlation"),
             "complete": has_workspace_selection,
         },
         {
-            "label": "Step 2: Train",
+            "label": "2 Train",
             "short_label": "Train",
             "href": f"/train?ws_id={ws_id}" if ws_id else "/train",
-            "active": path.startswith("/train"),
+            "active": path.startswith("/train") and not on_understand,
             "complete": has_saved_run or has_training_result,
         },
         {
-            "label": "Step 3: Predict",
-            "short_label": "Predict",
+            "label": "3 Understand",
+            "short_label": "Understand",
+            "href": f"/understand?ws_id={ws_id}" if ws_id else "/understand",
+            "active": on_understand,
+            "complete": has_training_result,
+        },
+        {
+            "label": "4 Plan next",
+            "short_label": "Plan next",
             "href": "/predict",
             "active": path.startswith("/predict"),
             "complete": bool(prediction_done),
+            "accent": True,
         },
     ]
 

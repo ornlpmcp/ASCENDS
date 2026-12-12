@@ -335,6 +335,9 @@ def create_train_run_router(
             "parity.png",
             "confusion.png",
             "model_comparison.png",
+            "shap_importance_default.png",
+            "shap_importance_ascends.png",
+            "shap_importance.png",
         ):
             (static_dir / "workspace" / ws_id / "train" / stale).unlink(missing_ok=True)
 
@@ -491,7 +494,7 @@ def create_train_run_router(
         ctx, rec = _result_context(request, ws_id)
         if not rec or rec.get("X_train") is None:
             ctx["train_error"] = "Train a model first, then check whether more experiments would help."
-            return templates.TemplateResponse("train.html", ctx)
+            return templates.TemplateResponse("understand.html", ctx)
         try:
             curve = learning_curve_summary(
                 rec["estimator"],
@@ -511,7 +514,7 @@ def create_train_run_router(
             )
         except Exception as e:
             ctx["train_error"] = f"Learning curve failed: {friendly_error(e, 'train')}"
-        return templates.TemplateResponse("train.html", ctx)
+        return templates.TemplateResponse("understand.html", ctx)
 
     @router.post("/train/compare", response_class=HTMLResponse)
     async def train_compare(request: Request, ws_id: str = Form(...)) -> HTMLResponse:
@@ -519,7 +522,7 @@ def create_train_run_router(
         ctx, rec = _result_context(request, ws_id)
         if not rec or rec.get("X_test") is None:
             ctx["train_error"] = "Train a model first; the comparison reuses its train/test split."
-            return templates.TemplateResponse("train.html", ctx)
+            return templates.TemplateResponse("understand.html", ctx)
         try:
             result = compare_models(
                 rec["X_train"],
@@ -541,6 +544,6 @@ def create_train_run_router(
             rec.setdefault("display", {})["comparison"] = comparison
         except Exception as e:
             ctx["train_error"] = f"Model comparison failed: {friendly_error(e, 'train')}"
-        return templates.TemplateResponse("train.html", ctx)
+        return templates.TemplateResponse("understand.html", ctx)
 
     return router
