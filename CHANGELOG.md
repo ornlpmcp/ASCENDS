@@ -1,5 +1,69 @@
 # Changelog
 
+## [Unreleased]
+
+## [0.10.0] - 2026-12-12
+
+### Added
+
+- Korean and Western Excel CSV files (cp949, cp1252, UTF-8 with BOM) load in the GUI and CLI; uploads are stored as UTF-8.
+- `docs/INSTALL.md`: first-time install and launch guide for Windows and macOS, including the one-time SmartScreen and Gatekeeper prompts.
+- CI also runs on Windows.
+- Missions: nine 10–15 minute guided tasks (overfit on purpose, catch a leak, when accuracy lies, question the top feature, plan the next three experiments, and more). A mission opens its dataset and keeps a checklist on every step page; "What to look for" stays hidden until asked for. Matching lab walkthroughs in `tutorials/`.
+- Data cards: every bundled dataset has `<name>.card.json` with source, license, citation, column units and meanings, and teaching notes, shown on the Home page, at `/data/<kind>`, and in Explore.
+- New practice datasets (CC BY 4.0, UCI): concrete compressive strength, airfoil self-noise, building energy efficiency, and AI4I machine failure (imbalanced: 3.4% failures).
+- Plan next ranks candidate conditions three ways: exploit (best predicted), explore (most uncertain), and balance (prediction + one standard deviation). A chart plots every candidate by prediction and uncertainty.
+- Uncertainty for Gaussian process (its standard deviation), random forest (spread across trees), and the neural-network ensemble; models without it say so.
+- Candidates outside the training range are flagged, in the GUI and as a CLI warning. Saved models now record each input's training range.
+- Class probabilities and a confidence column in Plan next; `ascends predict --with-proba` in the CLI. `--uncertainty` and `--goal` add spread, ranks, and the range check to the CSV.
+- Generate candidates inside ranges you choose (Latin hypercube or grid) instead of preparing a CSV.
+- "Try the fatigue example" in Plan next trains a fatigue model and scores 50 untested steels in one click.
+- Advanced mode on Train: a neural-network ensemble (`--model nn` in the CLI) with layers, width, learning rate, epochs, and ensemble size, a live loss curve while it trains, and a training/validation loss chart afterwards. Weights are saved as NumPy arrays, so a saved model predicts on any machine. On Apple Silicon Macs it can train on the GPU with Apple MLX (`mlx` is installed only there); "Auto" uses the GPU only for jobs large enough to benefit, since the CPU is faster on small tables.
+- Interactive charts (Plotly.js 4.3.1, vendored for offline use): parity, residuals, Explore scatter, model comparison, and feature importance, with hover showing the data row. PNGs remain for reports.
+- Train and Understand actions update only the part of the page that changed (htmx 2.0.11, vendored), so the page no longer reloads and jumps to the top.
+- Four step pages that follow the experiment loop: 1 Explore, 2 Train, 3 Understand (new), 4 Plan next. Each opens with the question it answers.
+- Understand page: verdict and metric meanings, feature effects with direction ("higher X pushes the prediction up"), learning curve ("would more experiments help?"), and a comparison of every model on the same split.
+- `ascends compare` runs the same model comparison from the CLI.
+- Explore: pick any input to see it plotted against the target.
+- Train: residual plot next to the parity plot, and a short explanation under every setting.
+- New philosophy and home page: practice datasets with a question to answer, an experiment-loop diagram, and a checklist for bringing your own data.
+- Every result is compared with a baseline (always predict the training mean, or the most common class) in the GUI, CLI, metrics.csv, and the report.
+- Data check on the Train page: missing values, ID-like, constant and text inputs, rare extreme values, duplicate rows, too few rows per input, class imbalance, and targets that look like the wrong task.
+- Predict (GUI and CLI) reports columns matched ignoring case and columns the model ignores.
+- Model picker explains when to use each model and only lists models valid for the chosen task.
+
+### Changed
+
+- Faster first start: distance correlation (dcor) is imported only when used, since it compiles numba code on import. macOS bundle: first start 35 s → 13.6 s, later starts 3.3 s → 1.4 s.
+- Bundles: the unzipped folder now holds only **Start ASCENDS** and `START HERE.txt`; everything else is in `app/`. Python files are precompiled at build time, and test suites and caches are removed from the package environment.
+- Saved runs are kept next to the app (`runs/` beside `workspace/`) instead of the folder ASCENDS was started from; `ASCENDS_RUNS_DIR` overrides.
+- Concrete strength replaces Boston housing as the sample regression dataset. Boston stays as a lesson on questioning inputs (its `b` column is racially derived).
+- F1, precision, and recall are macro averages (every class counts equally). Weighted averages let an always-majority baseline look good on imbalanced data. Scores from earlier saved runs are not comparable.
+- One verdict scale (Worse than baseline / Weak / Moderate / Good / Very good / Suspiciously perfect) on the Train page, Understand page, report, and CLI.
+- Train reads top to bottom (data → settings → result) instead of four side-by-side panels, and shows the last result when you come back.
+- Multi-class SHAP plots show every class instead of only the first.
+- Explore shows the file name instead of the full path.
+- Model lineup: random forest, linear/logistic, ridge (auto-tuned), gradient boosting, Gaussian process, and k-nearest neighbors. Lasso, elastic net, SVR, and XGBoost leave the menu but old saved runs still load; the CLI warns when one is used.
+- GUI and CLI share one cross-validation policy (5 folds on training rows, stratified for classification) and default seed 42, so the same data gives the same numbers in both.
+- Correlation scores come from one core implementation shared by the GUI and CLI; mutual information is now repeatable.
+- Task names (r/c, regression/classification and aliases) are read the same way everywhere.
+- examples/iris.csv no longer contains the 12 rows of examples/iris_test.csv, so the prediction example uses unseen data (138 training rows).
+
+### Fixed
+
+- macOS bundle zips were stored uncompressed (753 MB); they are compressed now (232 MB).
+- Models trained from the CLI showed "—" for score and date in the saved-models list.
+- Training no longer blocks the server, so other pages respond while a model trains.
+- Browsers kept running old JavaScript and CSS after an update; static files now carry a version in their URL.
+- Saving a model removed the training result from the page.
+- `frame-ancestors` is now sent as an HTTP header (browsers ignore it in a `<meta>` tag).
+- Running SHAP dropped parts of the training result from the page; a retrained model could show the previous model's SHAP plot.
+- The "reset selections?" confirmation on Explore never appeared (blocked by the Content-Security-Policy).
+- Report insights were dropped when metric names were upper-case, and good results such as "no significant overfitting" were flagged as warnings.
+- Iris got no cross-validation in the GUI.
+- Confusion matrices for single-class test splits warned and could mislabel axes.
+- Skipped steps (ROC-AUC, previews, SHAP tables, run listing) are logged instead of failing silently.
+
 ## [0.9.0] - 2026-07-15
 
 ### Added
@@ -95,6 +159,7 @@
 
 ### Removed
 
+- The `/ui-lab` page and the TypeScript/Tailwind proof of concept, plus empty stub templates and stylesheets.
 - Removed the duplicate "Switch View" SHAP control from the Train page.
 
 ## [0.6.0] - 2026-05-22

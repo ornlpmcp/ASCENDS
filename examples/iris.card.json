@@ -1,0 +1,53 @@
+{
+  "kind": "classification",
+  "order": 6,
+  "featured": false,
+  "title": "Iris flowers",
+  "domain": "Classic",
+  "task": "c",
+  "target": "Name",
+  "question": "Can four measurements tell three species apart?",
+  "summary": "Petal and sepal measurements of three iris species (138 rows here; 12 more in iris_test.csv).",
+  "learn": "Your first classifier and confusion matrix. Almost every model does well here, which is a lesson in itself.",
+  "source": {
+    "name": "UCI Machine Learning Repository: Iris (R. A. Fisher)",
+    "citation": "R. A. Fisher, \"The use of multiple measurements in taxonomic problems\", Annals of Eugenics 7, 179–188 (1936). Dataset: https://doi.org/10.24432/C56C76",
+    "url": "https://archive.ics.uci.edu/dataset/53/iris"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "columns": [
+    {
+      "name": "SepalLength",
+      "unit": "cm",
+      "meaning": "Sepal length"
+    },
+    {
+      "name": "SepalWidth",
+      "unit": "cm",
+      "meaning": "Sepal width"
+    },
+    {
+      "name": "PetalLength",
+      "unit": "cm",
+      "meaning": "Petal length"
+    },
+    {
+      "name": "PetalWidth",
+      "unit": "cm",
+      "meaning": "Petal width"
+    },
+    {
+      "name": "Name",
+      "unit": "species",
+      "meaning": "Iris setosa, versicolor, or virginica (target)"
+    }
+  ],
+  "lessons": [
+    "Setosa separates on petal size alone; the real question is versicolor versus virginica."
+  ],
+  "cautions": [],
+  "file": "iris.csv"
+}

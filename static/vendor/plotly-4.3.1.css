@@ -1,0 +1,70 @@
+/* Plotly.js 4.3.1 global styles, extracted from plotly-basic-4.3.1.min.js.
+   Plotly normally injects these with an inline <style> tag, which this app's
+   Content-Security-Policy blocks; base.html marks a placeholder
+   <style id="plotly.js-style-global" class="no-inline-styles"> so Plotly
+   skips injection and uses this file instead. Regenerate when upgrading. */
+.js-plotly-plot .plotly,.js-plotly-plot .plotly div { direction:ltr;font-family:"Open Sans",verdana,arial,sans-serif;margin:0;padding:0;border:0; }
+.js-plotly-plot .plotly input,.js-plotly-plot .plotly button { font-family:"Open Sans",verdana,arial,sans-serif; }
+.js-plotly-plot .plotly input:focus,.js-plotly-plot .plotly button:focus { outline:none; }
+.js-plotly-plot .plotly a { text-decoration:none; }
+.js-plotly-plot .plotly a:hover { text-decoration:none; }
+.js-plotly-plot .plotly .crisp { shape-rendering:crispEdges; }
+.js-plotly-plot .plotly .user-select-none { -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;-o-user-select:none;user-select:none; }
+.js-plotly-plot .plotly svg a { fill:#447adb; }
+.js-plotly-plot .plotly svg a:hover { fill:#3c6dc5; }
+.js-plotly-plot .plotly .main-svg { position:absolute;top:0;left:0;pointer-events:none; }
+.js-plotly-plot .plotly .main-svg .draglayer { pointer-events:all; }
+.js-plotly-plot .plotly .cursor-default { cursor:default; }
+.js-plotly-plot .plotly .cursor-pointer { cursor:pointer; }
+.js-plotly-plot .plotly .cursor-crosshair { cursor:crosshair; }
+.js-plotly-plot .plotly .cursor-move { cursor:move; }
+.js-plotly-plot .plotly .cursor-col-resize { cursor:col-resize; }
+.js-plotly-plot .plotly .cursor-row-resize { cursor:row-resize; }
+.js-plotly-plot .plotly .cursor-ns-resize { cursor:ns-resize; }
+.js-plotly-plot .plotly .cursor-ew-resize { cursor:ew-resize; }
+.js-plotly-plot .plotly .cursor-sw-resize { cursor:sw-resize; }
+.js-plotly-plot .plotly .cursor-s-resize { cursor:s-resize; }
+.js-plotly-plot .plotly .cursor-se-resize { cursor:se-resize; }
+.js-plotly-plot .plotly .cursor-w-resize { cursor:w-resize; }
+.js-plotly-plot .plotly .cursor-e-resize { cursor:e-resize; }
+.js-plotly-plot .plotly .cursor-nw-resize { cursor:nw-resize; }
+.js-plotly-plot .plotly .cursor-n-resize { cursor:n-resize; }
+.js-plotly-plot .plotly .cursor-ne-resize { cursor:ne-resize; }
+.js-plotly-plot .plotly .cursor-grab { cursor:-webkit-grab;cursor:grab; }
+.js-plotly-plot .plotly .modebar { position:absolute;top:2px;right:2px; }
+.js-plotly-plot .plotly .ease-bg { -webkit-transition:background-color .3s ease 0s;-moz-transition:background-color .3s ease 0s;-ms-transition:background-color .3s ease 0s;-o-transition:background-color .3s ease 0s;transition:background-color .3s ease 0s; }
+.js-plotly-plot .plotly .modebar--hover>:not(.watermark) { opacity:0;-webkit-transition:opacity .3s ease 0s;-moz-transition:opacity .3s ease 0s;-ms-transition:opacity .3s ease 0s;-o-transition:opacity .3s ease 0s;transition:opacity .3s ease 0s; }
+.js-plotly-plot .plotly:hover .modebar--hover .modebar-group { opacity:1; }
+.js-plotly-plot .plotly:focus-within .modebar--hover .modebar-group { opacity:1; }
+.js-plotly-plot .plotly .modebar-group { float:left;display:inline-block;box-sizing:border-box;padding-left:8px;position:relative;vertical-align:middle;white-space:nowrap; }
+.js-plotly-plot .plotly .modebar-group a { display:grid;place-content:center; }
+.js-plotly-plot .plotly .modebar-btn { position:relative;font-size:16px;padding:3px 4px;height:22px;cursor:pointer;line-height:normal;box-sizing:border-box;border:none;background:rgba(0,0,0,0); }
+.js-plotly-plot .plotly .modebar-btn svg { position:relative; }
+.js-plotly-plot .plotly .modebar-btn:focus-visible { outline:1px solid #000;outline-offset:1px;border-radius:3px; }
+.js-plotly-plot .plotly .modebar.vertical { display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-end;max-height:100%; }
+.js-plotly-plot .plotly .modebar.vertical svg { top:-1px; }
+.js-plotly-plot .plotly .modebar.vertical .modebar-group { display:block;float:none;padding-left:0px;padding-bottom:8px; }
+.js-plotly-plot .plotly .modebar.vertical .modebar-group .modebar-btn { display:block;text-align:center; }
+.js-plotly-plot .plotly [data-title]:before,.js-plotly-plot .plotly [data-title]:after { position:absolute;-webkit-transform:translate3d(0, 0, 0);-moz-transform:translate3d(0, 0, 0);-ms-transform:translate3d(0, 0, 0);-o-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);display:none;opacity:0;z-index:1001;pointer-events:none;top:110%;right:50%; }
+.js-plotly-plot .plotly [data-title]:hover:before,.js-plotly-plot .plotly [data-title]:hover:after { display:block;opacity:1; }
+.js-plotly-plot .plotly [data-title]:before { content:"";position:absolute;background:rgba(0,0,0,0);border:6px solid rgba(0,0,0,0);z-index:1002;margin-top:-12px;border-bottom-color:#69738a;margin-right:-6px; }
+.js-plotly-plot .plotly [data-title]:after { content:attr(data-title);background:#69738a;color:#fff;padding:8px 10px;font-size:12px;line-height:12px;white-space:nowrap;margin-right:-18px;border-radius:2px; }
+.js-plotly-plot .plotly .vertical [data-title]:before,.js-plotly-plot .plotly .vertical [data-title]:after { top:0%;right:200%; }
+.js-plotly-plot .plotly .vertical [data-title]:before { border:6px solid rgba(0,0,0,0);border-left-color:#69738a;margin-top:8px;margin-right:-30px; }
+.js-plotly-plot .plotly .plotly-cloud-dialog { font-family:"Open Sans",verdana,arial,sans-serif;position:absolute;top:0;left:0;width:100%;height:100%;z-index:1001;display:flex;align-items:center;justify-content:center;background-color:rgba(0,0,0,.4); }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-box { box-sizing:border-box;min-width:300px;max-width:420px;padding:20px 24px;background-color:#fff;border:1px solid #e0e2e5;border-radius:4px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:13px;color:#2a3f5f; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-title { font-size:16px;font-weight:bold;margin-bottom:12px; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-message { line-height:1.5;overflow-wrap:break-word;word-wrap:break-word; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-message--hostname { font-weight:bold;text-decoration:underline; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-message--account { margin-top:16px;padding:8px;border-radius:3px;font-size:.9em;background-color:#edf1f8; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-buttons { display:flex;justify-content:flex-end;margin-top:20px; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-btn { font-family:inherit;font-size:13px;padding:7px 16px;margin-left:8px;border-radius:3px;border:1px solid rgba(0,0,0,0);cursor:pointer; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-btn:focus-visible { outline:2px solid #447adb;outline-offset:1px; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-btn--cancel { background-color:#f3f3f3;margin-left:auto;color:#777; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-btn--cancel:hover { background-color:#e0e2e5; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-btn--confirm { background-color:#447adb;color:#fff; }
+.js-plotly-plot .plotly .plotly-cloud-dialog .plotly-cloud-dialog-btn--confirm:hover { background-color:#1d3b84; }
+.plotly-notifier p { margin:0; }
+.plotly-notifier .notifier-note { min-width:180px;max-width:250px;border:1px solid #fff;z-index:3000;margin:0;background-color:#8c97af;background-color:rgba(140,151,175,.9);color:#fff;padding:10px;overflow-wrap:break-word;word-wrap:break-word;-ms-hyphens:auto;-webkit-hyphens:auto;hyphens:auto; }
+.plotly-notifier .notifier-close { color:#fff;opacity:.8;float:right;padding:0 5px;background:none;border:none;font-size:20px;font-weight:bold;line-height:20px; }
+.plotly-notifier .notifier-close:hover { color:#444;text-decoration:none;cursor:pointer; }

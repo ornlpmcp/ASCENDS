@@ -1,75 +1,210 @@
 {% extends "base.html" %}
+{% block title %}ASCENDS — Learn ML from your own experiments{% endblock %}
 {% block content %}
-<section class="panel">
-  <h2>Welcome to ASCENDS</h2>
-  <p>
-    ASCENDS helps researchers run practical machine learning on local CSV data
-    with a guided workflow.
-  </p>
+<div class="home">
 
-  <div class="card" style="margin-top:10px;">
-    <div class="card-title">What ASCENDS is for</div>
-    <div class="card-body">
-      <ul class="list">
-        <li>Understand feature-target relationships quickly</li>
-        <li>Train baseline regression or classification models without coding from scratch</li>
-        <li>Save runs and generate predictions on new data</li>
+  <!-- Hero: motto + experiment loop -->
+  <section class="home-hero" aria-labelledby="home-title">
+    <div class="home-hero-text">
+      <p class="home-eyebrow">Local machine learning for people who run experiments</p>
+      <h1 id="home-title" class="home-title">
+        <span class="home-title-line">Bring your experiment data.</span>
+        <span class="home-title-line home-title-blue">Learn machine learning by doing.</span>
+        <span class="home-title-line home-title-amber">Let the data tell you what to try next.</span>
+      </h1>
+      <p class="home-lead">
+        You have a spreadsheet of results from the bench, the furnace, the test rig, or a simulation.
+        ASCENDS walks you from that CSV to an honest model &mdash; and from the model back to
+        your next experiment. No coding, and nothing leaves this machine.
+      </p>
+      <div class="home-cta">
+        <a class="home-btn home-btn-primary" href="/correlation">Start with my own CSV</a>
+        <a class="home-btn home-btn-secondary" href="#practice">Try a practice dataset</a>
+      </div>
+      <ul class="home-facts" aria-label="Key facts">
+        <li>Runs locally</li>
+        <li>No coding</li>
+        <li>Regression &amp; classification</li>
       </ul>
     </div>
-  </div>
 
-  <div class="card" style="margin-top:12px;">
-    <div class="card-title">Recommended Workflow</div>
-    <div class="card-body">
-      <ol class="list" style="padding-left:18px;">
-        <li>
-          <strong>Correlation</strong>:
-          Upload CSV, choose target, and identify useful inputs.
-        </li>
-        <li>
-          <strong>Train</strong>:
-          Train a model, review metrics/plots, and save the run.
-        </li>
-        <li>
-          <strong>Predict</strong>:
-          Apply the saved model to new CSV data.
-        </li>
-      </ol>
+    <figure class="home-loop" aria-label="The experiment loop: Explore, Train, Understand, Plan next, then run the next experiment">
+      <svg viewBox="-12 -12 384 384" role="img" aria-hidden="true" focusable="false">
+        <defs>
+          <marker id="loop-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" class="loop-arrowhead"></path>
+          </marker>
+          <marker id="loop-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" class="loop-arrowhead-amber"></path>
+          </marker>
+        </defs>
+        <circle cx="180" cy="180" r="125" class="loop-track"></circle>
+        <path d="M226.8 64.1 A125 125 0 0 1 295.9 133.2" class="loop-arc" marker-end="url(#loop-arrow)"></path>
+        <path d="M295.9 226.8 A125 125 0 0 1 226.8 295.9" class="loop-arc" marker-end="url(#loop-arrow)"></path>
+        <path d="M133.2 295.9 A125 125 0 0 1 64.1 226.8" class="loop-arc" marker-end="url(#loop-arrow)"></path>
+        <path d="M64.1 133.2 A125 125 0 0 1 133.2 64.1" class="loop-arc loop-arc-amber" marker-end="url(#loop-arrow-amber)"></path>
 
-      <div class="toolbar" style="margin-top:10px;">
-        <a class="btn btn-sm" href="/correlation">Start Workflow</a>
-        <a class="btn btn-sm" href="/train">Go to Train</a>
-        <a class="btn btn-sm" href="/predict">Go to Predict</a>
-      </div>
-      {% if sample_data %}
-        <div class="toolbar mt-3">
-          {% for sample in sample_data %}
+        <circle cx="180" cy="180" r="62" class="loop-core"></circle>
+        <text x="180" y="174" class="loop-core-title">Your</text>
+        <text x="180" y="194" class="loop-core-title">experiment</text>
+
+        <g class="loop-node">
+          <rect x="125" y="35" width="110" height="40" rx="20"></rect>
+          <text x="180" y="60">1 Explore</text>
+        </g>
+        <g class="loop-node">
+          <rect x="250" y="160" width="110" height="40" rx="20"></rect>
+          <text x="305" y="185">2 Train</text>
+        </g>
+        <g class="loop-node">
+          <rect x="120" y="285" width="120" height="40" rx="20"></rect>
+          <text x="180" y="310">3 Understand</text>
+        </g>
+        <g class="loop-node loop-node-amber">
+          <rect x="0" y="160" width="110" height="40" rx="20"></rect>
+          <text x="55" y="185">4 Plan next</text>
+        </g>
+      </svg>
+      <figcaption class="home-loop-caption">Every pass through the loop should end with a better next experiment.</figcaption>
+    </figure>
+  </section>
+
+  <!-- The loop, step by step -->
+  <section class="home-section" aria-labelledby="loop-title">
+    <div class="home-section-head">
+      <h2 id="loop-title">One loop, four questions</h2>
+      <p>Each step answers one question about your data. Every number is shown next to something to compare it with.</p>
+    </div>
+    <ol class="home-steps">
+      <li class="home-step">
+        <span class="home-step-num">1</span>
+        <h3>Explore</h3>
+        <p class="home-step-q">Which inputs move my output at all?</p>
+        <p class="home-step-get">Four correlation measures side by side &mdash; linear and non-linear &mdash; to pick candidate inputs.</p>
+        <a class="home-step-link" href="/correlation">Open Explore</a>
+      </li>
+      <li class="home-step">
+        <span class="home-step-num">2</span>
+        <h3>Train</h3>
+        <p class="home-step-q">Can a model learn it, on data it has not seen?</p>
+        <p class="home-step-get">Train/test split, cross-validation, and parity or confusion plots for each model you try.</p>
+        <a class="home-step-link" href="/train">Open Train</a>
+      </li>
+      <li class="home-step">
+        <span class="home-step-num">3</span>
+        <h3>Understand</h3>
+        <p class="home-step-q">Should I trust it, and why does it predict that?</p>
+        <p class="home-step-get">SHAP feature effects and a plain-language report that warns about overfitting, leakage, and small data.</p>
+        <a class="home-step-link" href="/train">Open a report</a>
+      </li>
+      <li class="home-step home-step-amber">
+        <span class="home-step-num">4</span>
+        <h3>Plan next</h3>
+        <p class="home-step-q">What should I test next?</p>
+        <p class="home-step-get">Score candidate conditions with a saved model before you spend time and material running them.</p>
+        <a class="home-step-link" href="/predict">Open Predict</a>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Practice datasets -->
+  {% if sample_data %}
+  <section class="home-section" id="practice" aria-labelledby="practice-title">
+    <div class="home-section-head">
+      <h2 id="practice-title">Practice on a dataset first</h2>
+      <p>Learn the buttons on data we know well, then bring your own. Each one opens in Explore with the target already set. Want a goal? Try a <a href="/missions">mission</a>: a 10-minute task that teaches one idea.</p>
+    </div>
+    <div class="home-samples">
+      {% for sample in sample_data if sample.featured %}
+      <article class="home-sample{% if loop.first %} home-sample-featured{% endif %}">
+        <div class="home-sample-tags">
+          <span class="home-tag">{{ sample.domain }}</span>
+          <span class="home-tag home-tag-task">{{ sample.task_label }}</span>
+          {% if loop.first %}<span class="home-tag home-tag-amber">Recommended</span>{% endif %}
+        </div>
+        <h3>{{ sample.title }}</h3>
+        <p class="home-sample-q">{{ sample.question }}</p>
+        <dl class="home-sample-meta">
+          <div><dt>Rows</dt><dd>{{ sample.rows }}</dd></div>
+          <div><dt>Inputs</dt><dd>{{ sample.n_inputs }}</dd></div>
+          <div><dt>Target</dt><dd><code>{{ sample.target }}</code></dd></div>
+        </dl>
+        <p class="home-sample-learn">{{ sample.learn }}</p>
+        <form action="/sample/start" method="post" class="home-sample-form">
+          <input type="hidden" name="kind" value="{{ sample.kind }}">
+          <button class="home-btn {% if loop.first %}home-btn-primary{% else %}home-btn-secondary{% endif %}" type="submit" aria-label="{{ sample.label }}">Open in Explore</button>
+          <a class="home-sample-about" href="/data/{{ sample.kind }}">About this data</a>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="home-more-samples">
+      <h3>More practice datasets</h3>
+      <ul>
+        {% for sample in sample_data if not sample.featured %}
+        <li>
+          <div>
+            <strong>{{ sample.title }}</strong> <span class="home-tag">{{ sample.domain }}</span> <span class="home-tag home-tag-task">{{ sample.task_label }}</span>
+            <p>{{ sample.question }} <span class="home-more-meta">{{ sample.rows }} rows · {{ sample.n_inputs }} inputs</span></p>
+          </div>
+          <div class="home-more-actions">
+            <a href="/data/{{ sample.kind }}">About</a>
             <form action="/sample/start" method="post">
               <input type="hidden" name="kind" value="{{ sample.kind }}">
-              <button class="btn btn-sm btn-primary" type="submit">{{ sample.label }}</button>
+              <button class="home-btn home-btn-secondary" type="submit" aria-label="{{ sample.label }}">Open</button>
             </form>
-          {% endfor %}
-        </div>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:12px;">
-    <div class="card-title">Credits</div>
-    <div class="card-body">
-      <ul class="list">
-        <li>
-          <strong>Dongwon Shin</strong> (Oak Ridge National Laboratory)
-          - Project direction and user workflow design
-          - <a href="mailto:shind@ornl.gov">shind@ornl.gov</a>
+          </div>
         </li>
-        <li>
-          <strong>Sangkeun Lee</strong> (Oak Ridge National Laboratory)
-          - Original ASCENDS developer
-          - <a href="mailto:lees4@ornl.gov">lees4@ornl.gov</a>
-        </li>
+        {% endfor %}
       </ul>
     </div>
-  </div>
-</section>
+  </section>
+  {% endif %}
+
+  <!-- Bring your own data -->
+  <section class="home-section home-own" aria-labelledby="own-title">
+    <div class="home-own-text">
+      <h2 id="own-title">Then bring your own data</h2>
+      <p>If your results fit in a spreadsheet, they fit in ASCENDS. Shape the CSV like this:</p>
+      <ul class="home-checklist">
+        <li><strong>One row per experiment</strong> (sample, specimen, run).</li>
+        <li><strong>One column per variable</strong> you set or measured, with units kept consistent.</li>
+        <li><strong>One target column</strong>: the result you want to predict or explain.</li>
+        <li><strong>Small is fine to start.</strong> A few dozen rows can already show which variables matter &mdash; ASCENDS tells you when results are too thin to trust.</li>
+      </ul>
+      <a class="home-btn home-btn-primary" href="/correlation">Upload my CSV</a>
+    </div>
+    <figure class="home-csv" aria-label="Example of a well-shaped experiment CSV">
+      <table class="home-csv-table">
+        <thead>
+          <tr>
+            <th scope="col">anneal_T<br><small>°C</small></th>
+            <th scope="col">time<br><small>h</small></th>
+            <th scope="col">C<br><small>wt%</small></th>
+            <th scope="col" class="home-csv-target">hardness<br><small>HV &middot; target</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>850</td><td>1.0</td><td>0.21</td><td class="home-csv-target">182</td></tr>
+          <tr><td>875</td><td>2.0</td><td>0.25</td><td class="home-csv-target">197</td></tr>
+          <tr><td>900</td><td>1.5</td><td>0.30</td><td class="home-csv-target">214</td></tr>
+          <tr class="home-csv-more"><td>&hellip;</td><td>&hellip;</td><td>&hellip;</td><td class="home-csv-target">&hellip;</td></tr>
+        </tbody>
+      </table>
+      <figcaption>Inputs on the left, the result you care about on the right. (Illustrative values.)</figcaption>
+    </figure>
+  </section>
+
+  <footer class="home-footer">
+    <p>
+      <strong>ASCENDS</strong> &mdash; Advanced data SCiEnce toolkit for Non-Data Scientists{% if app_version %} &middot; v{{ app_version }}{% endif %}
+    </p>
+    <p>
+      Dongwon Shin (Oak Ridge National Laboratory) &mdash; project direction and user workflow design
+      &middot; <a href="mailto:shind@ornl.gov">shind@ornl.gov</a><br>
+      Sangkeun Lee (Oak Ridge National Laboratory) &mdash; original ASCENDS developer
+      &middot; <a href="mailto:lees4@ornl.gov">lees4@ornl.gov</a>
+    </p>
+  </footer>
+</div>
 {% endblock %}

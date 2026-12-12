@@ -12,11 +12,11 @@ def generate_report(data: Any, output_format: str) -> None:
 
     """
     if output_format == "md":
-        with open("report.md", "w") as f:
+        with open("report.md", "w", encoding="utf-8") as f:
             f.write("# Report\n\n")
             f.write(str(data))
     elif output_format == "html":
-        with open("report.html", "w") as f:
+        with open("report.html", "w", encoding="utf-8") as f:
             f.write("<html><body><h1>Report</h1><p>")
             f.write(str(data))
             f.write("</p></body></html>")

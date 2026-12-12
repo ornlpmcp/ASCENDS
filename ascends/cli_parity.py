@@ -9,6 +9,7 @@ import numpy as np
 import typer
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.cli_app import app
 
 
@@ -128,7 +129,7 @@ def parity_plot(
     manifest_path = os.path.join(run_dir, "manifest.json")
     manifest = {}
     if os.path.isfile(manifest_path):
-        with open(manifest_path, "r") as f:
+        with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
     model_kind = manifest.get("model", "?")
     target_name = manifest.get("target", "?")
@@ -139,7 +140,7 @@ def parity_plot(
             raise typer.BadParameter("Manifest or model file missing in run directory.")
 
         # Load manifest
-        with open(manifest_path, 'r') as f:
+        with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
 
         # Check for required fields in manifest, including legacy GUI manifests.
@@ -150,7 +151,7 @@ def parity_plot(
         # Load model
         model = load_model(model_path)
 
-        df = pd.read_csv(manifest['csv_path'])
+        df = read_user_csv(manifest['csv_path'])
         tr, te = split_train_test(
             df,
             manifest['target'],

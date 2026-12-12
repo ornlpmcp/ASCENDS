@@ -6,18 +6,11 @@ from typing import Any
 
 import pandas as pd
 
+from ascends.core.interpret import metric_verdict, overall_verdict
+
 SMALL_DATASET_WARNING_ROWS = 100
 SMALL_DATASET_WARNING = "This dataset has fewer than 100 rows. Treat model metrics as preliminary."
-CV_MIN_ROWS = 300
-CV_UNAVAILABLE_SMALL_DATA = "CV unavailable: dataset has fewer than 300 rows."
-CV_UNAVAILABLE_CLASS_IMBALANCE = "CV unavailable: class imbalance prevents 3-fold stratified split."
-CV_UNAVAILABLE_FAILED = "CV unavailable: cross-validation failed for this dataset/model."
-REGRESSION_R2_STRONG = 0.80
-REGRESSION_R2_CAUTION = 0.50
-CLASSIFICATION_STRONG = 0.85
-CLASSIFICATION_CAUTION = 0.70
 DOMAIN_VALIDATION_NOTE = "Domain validation required."
-LOWER_IS_BETTER_NOTE = "Lower is better; compare against domain tolerance."
 PLOT_GUIDANCE = {
     "regression": "Points closer to the diagonal indicate more accurate predictions.",
     "classification": "Most counts should appear on the diagonal; off-diagonal counts are mistakes.",
@@ -37,79 +30,43 @@ METRIC_HELP = {
 }
 
 
-def _label_from_score(score: float, *, strong: float, caution: float) -> str:
-    if score >= strong:
-        return "Strong"
-    if score >= caution:
-        return "Caution"
-    return "Weak"
+_TONE_TO_BADGE = {"good": "strong", "caution": "caution", "poor": "weak"}
 
 
-def _metric_entry(label: str, note: str) -> dict[str, str]:
-    return {"label": label, "note": note}
+def _badge(verdict: dict[str, str] | None, note: str = "") -> dict[str, str]:
+    """Adapt a core verdict to the Train page badge format."""
+    if not verdict:
+        return {"label": "N/A", "note": note, "tone": ""}
+    return {
+        "label": verdict["label"],
+        "note": verdict.get("note", note),
+        "tone": _TONE_TO_BADGE.get(verdict["tone"], ""),
+    }
+
+
+def _interpret(task: str, metrics: dict[str, float]) -> dict[str, Any]:
+    overall = _badge(overall_verdict(task, metrics), DOMAIN_VALIDATION_NOTE)
+    per_metric = {name: _badge(metric_verdict(name, value)) for name, value in metrics.items()}
+    return {"overall": overall, "metrics": per_metric}
 
 
 def interpret_regression_metrics(metrics: dict[str, float]) -> dict[str, Any]:
-    """Return conservative user-facing labels for regression metrics."""
-    r2 = metrics.get("R2")
-    if r2 is None:
-        overall = _metric_entry("N/A", "R2 is unavailable.")
-    else:
-        overall = _metric_entry(
-            _label_from_score(float(r2), strong=REGRESSION_R2_STRONG, caution=REGRESSION_R2_CAUTION),
-            DOMAIN_VALIDATION_NOTE,
-        )
-    metric_labels = {
-        "R2": overall,
-        "MAE": _metric_entry("N/A", LOWER_IS_BETTER_NOTE),
-        "RMSE": _metric_entry("N/A", LOWER_IS_BETTER_NOTE),
-    }
-    return {"overall": overall, "metrics": metric_labels}
+    """Train page badges, using the same verdict scale as the report and CLI."""
+    return _interpret("r", metrics)
 
 
 def interpret_classification_metrics(metrics: dict[str, float]) -> dict[str, Any]:
-    """Return conservative user-facing labels for classification metrics."""
-    accuracy = metrics.get("Accuracy")
-    f1 = metrics.get("F1")
-    if accuracy is None or f1 is None:
-        overall = _metric_entry("N/A", "Accuracy and F1 are required for this label.")
-    else:
-        score = min(float(accuracy), float(f1))
-        overall = _metric_entry(
-            _label_from_score(score, strong=CLASSIFICATION_STRONG, caution=CLASSIFICATION_CAUTION),
-            f"{DOMAIN_VALIDATION_NOTE} Accuracy alone can hide class imbalance.",
-        )
-    metric_labels = {
-        "Accuracy": overall,
-        "F1": overall,
-        "Precision": _metric_entry("N/A", "Useful with recall; higher is usually better."),
-        "Recall": _metric_entry("N/A", "Useful with precision; higher is usually better."),
-        "ROC_AUC": _metric_entry("N/A", "Ranking metric for binary classification."),
-    }
-    return {"overall": overall, "metrics": metric_labels}
-
-
-def cv_unavailable_reason(
-    *,
-    row_count: int,
-    task: str,
-    class_counts: dict[Any, int] | None = None,
-) -> str | None:
-    """Return a user-facing reason when 3-fold CV should be skipped."""
-    if row_count < CV_MIN_ROWS:
-        return CV_UNAVAILABLE_SMALL_DATA
-    if task == "c":
-        counts = class_counts or {}
-        if len(counts) < 2 or min(counts.values(), default=0) < 3:
-            return CV_UNAVAILABLE_CLASS_IMBALANCE
-    return None
+    """Train page badges, using the same verdict scale as the report and CLI."""
+    return _interpret("c", metrics)
 
 
 def format_cv_summary(summary: dict[str, float | str]) -> str:
     metric = str(summary["metric"])
     mean = float(summary["mean"])
     std = float(summary["std"])
-    return f"CV {metric}: {mean:.4f} ± {std:.4f}"
+    folds = int(summary.get("n_splits") or 0)
+    prefix = f"{folds}-fold CV" if folds else "CV"
+    return f"{prefix} {metric} (training rows): {mean:.4f} ± {std:.4f}"
 
 
 def get_plot_guidance(kind: str) -> str:

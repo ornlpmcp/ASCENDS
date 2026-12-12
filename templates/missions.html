@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}ASCENDS — Missions{% endblock %}
+{% block content %}
+<div class="step-page">
+  <header class="page-head">
+    <h1>Missions</h1>
+    <p class="page-question">Short tasks that each teach one idea. Read the question, make a prediction, follow the steps, and only then open "What to look for". Each takes 10–15 minutes; the matching lab write-ups are in <code>tutorials/</code>.</p>
+  </header>
+  <div class="mission-grid">
+    {% for m in missions %}
+      <article class="mission-card" data-mission="{{ m.id }}">
+        <div class="home-sample-tags">
+          <span class="home-tag">{{ m.level }}</span>
+          <span class="home-tag home-tag-task">{{ m.concept }}</span>
+          <span class="home-tag">~{{ m.minutes }} min</span>
+          <span class="mission-done-tag" hidden>✓ Done</span>
+        </div>
+        <h2>{{ m.title }}</h2>
+        <p class="home-sample-q">{{ m.question }}</p>
+        <p class="field-help">Dataset: <a href="/data/{{ m.dataset }}">{{ m.dataset_title }}</a></p>
+        <form action="/sample/start" method="post">
+          <input type="hidden" name="mission" value="{{ m.id }}">
+          <button class="btn btn-primary btn-sm" type="submit">Start mission</button>
+        </form>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+<script src="{{ asset('js/missions.js') }}" defer></script>
+{% endblock %}

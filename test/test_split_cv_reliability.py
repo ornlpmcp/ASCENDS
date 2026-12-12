@@ -197,7 +197,7 @@ def test_gui_train_rare_classes_disable_stratification_with_warning(
         },
         {
             "level": "warning",
-            "message": "CV unavailable: dataset has fewer than 300 rows.",
+            "message": "CV unavailable: every class needs at least 2 training rows for stratified folds.",
         },
     ]
     assert context["metrics_train"]

@@ -4,6 +4,14 @@ import logging
 from typing import Any, Dict
 import pandas as pd
 from pathlib import Path
+from ascends.utils.csv_io import read_user_csv
+from ascends.core.plan import input_ranges, integer_inputs
+from ascends.core.evaluation import (
+    DEFAULT_SEED,
+    baseline_predictions,
+    cross_validate_model,
+    resolve_seed,
+)
 from ascends.core.models import make_model
 from ascends.core.data import align_to_features
 from ascends.utils.validation import canonicalize_task
@@ -28,12 +36,9 @@ def train_eval(
     target: str,
     task: str,
     model_kind: str,
-    random_state: int = 42,
+    random_state: int = DEFAULT_SEED,
 ) -> Dict[str, Any]:
     """Train/evaluate a model for regression or classification."""
-    from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
-    import numpy as np
-
     task = canonicalize_task(task)
 
     # 1) Fit the one-hot feature schema from training data only.
@@ -48,49 +53,13 @@ def train_eval(
             f"make_model returned None for task={task!r}, kind={model_kind!r}"
         )
 
-    # 3) Build seeded CV splitter and task-specific metrics.
-    cv_scores: Dict[str, float] = {}
-    if task == "classification":
-        class_counts = pd.Series(y_train).value_counts(dropna=True)
-        if len(class_counts) >= 2 and int(class_counts.min()) >= 2:
-            n_splits = min(5, int(class_counts.min()))
-            cv = StratifiedKFold(
-                n_splits=n_splits, shuffle=True, random_state=random_state
-            )
-            try:
-                cv_acc = cross_val_score(
-                    model, X_train, y_train, cv=cv, scoring="accuracy"
-                )
-                cv_f1 = cross_val_score(
-                    model, X_train, y_train, cv=cv, scoring="f1_weighted"
-                )
-                if np.isfinite(cv_acc).all() and np.isfinite(cv_f1).all():
-                    cv_scores = {
-                        "accuracy_mean": float(np.mean(cv_acc)),
-                        "accuracy_std": float(np.std(cv_acc)),
-                        "f1_mean": float(np.mean(cv_f1)),
-                        "f1_std": float(np.std(cv_f1)),
-                    }
-            except Exception as exc:
-                logger.warning("Classification cross-validation was skipped: %s", exc)
-    else:
-        # Five-fold R2 requires at least two observations in every test fold.
-        if len(X_train) >= 10:
-            cv = KFold(n_splits=5, shuffle=True, random_state=random_state)
-            try:
-                cv_r2 = cross_val_score(model, X_train, y_train, cv=cv, scoring="r2")
-                cv_mae = cross_val_score(
-                    model, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error"
-                )
-                if np.isfinite(cv_r2).all() and np.isfinite(cv_mae).all():
-                    cv_scores = {
-                        "r2_mean": float(np.mean(cv_r2)),
-                        "r2_std": float(np.std(cv_r2)),
-                        "mae_mean": float(-np.mean(cv_mae)),
-                        "mae_std": float(np.std(cv_mae)),
-                    }
-            except Exception as exc:
-                logger.warning("Regression cross-validation was skipped: %s", exc)
+    # 3) Cross-validate on the training rows with the shared GUI/CLI policy.
+    cv_scores, cv_reason = cross_validate_model(
+        model, X_train, y_train, task, random_state
+    )
+    cv_n_splits = int(cv_scores.pop("n_splits", 0)) if cv_scores else 0
+    if cv_reason:
+        logger.info("%s", cv_reason)
 
     model.fit(X_train, y_train)
 
@@ -102,6 +71,8 @@ def train_eval(
         "model": model,
         "features": features,
         "cv_scores": cv_scores,
+        "cv_n_splits": cv_n_splits,
+        "cv_reason": cv_reason,
         "random_state": random_state,
     }
 
@@ -115,28 +86,26 @@ def train_model(
     out_dir="run",
     metrics_out=None,
     parity_out=None,
-    random_state="auto",
+    random_state=DEFAULT_SEED,
 ):
     """Train and evaluate a model."""
     import json
     import joblib
     import os
-    import time
 
     import numpy as np
     import pandas as pd
     from sklearn.model_selection import train_test_split
 
-    # Determine random seed
-    if isinstance(random_state, str) and random_state.lower() == "auto":
-        random_state = int(time.time() * 1000) % (2**32 - 1)
+    # Fixed default seed so CLI runs match the GUI; "auto" opts into a time-based seed.
+    random_state = resolve_seed(random_state)
 
     np.random.seed(random_state)
 
     # --- Ensure output directory exists ---
     os.makedirs(out_dir, exist_ok=True)
 
-    df = pd.read_csv(csv_path)
+    df = read_user_csv(csv_path)
     if target not in df.columns:
         raise ValueError(f"Target '{target}' not in columns.")
 
@@ -191,28 +160,28 @@ def train_model(
             "accuracy": float(accuracy_score(y_train, y_pred_train)),
             "precision": float(
                 precision_score(
-                    y_train, y_pred_train, average="weighted", zero_division=0
+                    y_train, y_pred_train, average="macro", zero_division=0
                 )
             ),
             "recall": float(
-                recall_score(y_train, y_pred_train, average="weighted", zero_division=0)
+                recall_score(y_train, y_pred_train, average="macro", zero_division=0)
             ),
             "f1": float(
-                f1_score(y_train, y_pred_train, average="weighted", zero_division=0)
+                f1_score(y_train, y_pred_train, average="macro", zero_division=0)
             ),
         }
         test_metrics = {
             "accuracy": float(accuracy_score(y_test, y_pred_test)),
             "precision": float(
                 precision_score(
-                    y_test, y_pred_test, average="weighted", zero_division=0
+                    y_test, y_pred_test, average="macro", zero_division=0
                 )
             ),
             "recall": float(
-                recall_score(y_test, y_pred_test, average="weighted", zero_division=0)
+                recall_score(y_test, y_pred_test, average="macro", zero_division=0)
             ),
             "f1": float(
-                f1_score(y_test, y_pred_test, average="weighted", zero_division=0)
+                f1_score(y_test, y_pred_test, average="macro", zero_division=0)
             ),
         }
         try:
@@ -221,10 +190,17 @@ def train_model(
                 test_metrics["roc_auc"] = float(
                     roc_auc_score(y_test, est.predict_proba(X_test)[:, 1])
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("ROC-AUC was skipped: %s", exc)
         result["test_metrics"] = test_metrics
         result["train_metrics"] = train_metrics
+        y_base = baseline_predictions(y_train, len(y_test), task)
+        result["baseline_metrics"] = {
+            "accuracy": float(accuracy_score(y_test, y_base)),
+            "precision": float(precision_score(y_test, y_base, average="macro", zero_division=0)),
+            "recall": float(recall_score(y_test, y_base, average="macro", zero_division=0)),
+            "f1": float(f1_score(y_test, y_base, average="macro", zero_division=0)),
+        }
     else:
         # === Metrics: write BOTH train and test, including RMSE ===
         r2_tr = float(r2_score(y_train, y_pred_train))
@@ -237,6 +213,12 @@ def train_model(
 
         result["test_metrics"] = {"r2": r2_te, "rmse": rmse_te, "mae": mae_te}
         result["train_metrics"] = {"r2": r2_tr, "rmse": rmse_tr, "mae": mae_tr}
+        y_base = baseline_predictions(y_train, len(y_test), task)
+        result["baseline_metrics"] = {
+            "r2": float(r2_score(y_test, y_base)),
+            "rmse": float(np.sqrt(mean_squared_error(y_test, y_base))),
+            "mae": float(mean_absolute_error(y_test, y_base)),
+        }
 
     # Define model_path for saving the model
     model_path = os.path.join(out_dir, "model.joblib")
@@ -295,6 +277,7 @@ def train_model(
     metrics_rows = [
         {"split": "train", **result.get("train_metrics", {})},
         {"split": "test", **result.get("test_metrics", {})},
+        {"split": "baseline", **result.get("baseline_metrics", {})},
     ]
     metrics_csv = metrics_out or os.path.join(out_dir, "metrics.csv")
     # ensure parent directory exists for metrics output
@@ -304,7 +287,7 @@ def train_model(
     pd.DataFrame(metrics_rows).to_csv(metrics_csv, index=False)
 
     # also write a small metadata.json for convenience
-    with open(os.path.join(out_dir, "metadata.json"), "w") as f:
+    with open(os.path.join(out_dir, "metadata.json"), "w", encoding="utf-8") as f:
         json.dump(
             {
                 "csv_path": csv_path,
@@ -333,7 +316,11 @@ def train_model(
         "test_size": test_size,
         "inputs": [column for column in df.columns if column != target],
         "features": feats,
+        # Plan next warns when a candidate falls outside these (P3-04).
+        "input_ranges": input_ranges(df.drop(columns=[target])),
+        "integer_inputs": integer_inputs(df.drop(columns=[target])),
         "random_state": random_state,
+        "cv": {"n_splits": result.get("cv_n_splits", 0), **result.get("cv_scores", {})},
         "split": {
             "method": "random",
             "test_size": test_size,
@@ -342,7 +329,7 @@ def train_model(
         "timestamp": datetime.now().isoformat(),
     }
     manifest_path = Path(out_dir) / "manifest.json"
-    with open(manifest_path, "w") as f:
+    with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
 
     print(f"Manifest written to {manifest_path}")
@@ -351,7 +338,11 @@ def train_model(
         "model_path": model_path,
         "metrics": result["test_metrics"],
         "train_metrics": result["train_metrics"],
+        "baseline_metrics": result["baseline_metrics"],
         "random_state": random_state,
+        "cv_scores": result.get("cv_scores", {}),
+        "cv_n_splits": result.get("cv_n_splits", 0),
+        "cv_reason": result.get("cv_reason"),
         "n_train": int(len(y_train)),
         "n_test": int(len(y_test)),
         "features": feats,

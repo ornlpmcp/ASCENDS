@@ -1,0 +1,26 @@
+{# Train / Test / Baseline metrics with verdict badges on score-like metrics. #}
+<table class="table metrics-table">
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Train</th>
+      <th>Test <small class="muted">(unseen rows)</small></th>
+      {% if metrics_baseline %}<th title="{{ 'Always predict the most common class' if train_params and train_params.task == 'c' else 'Always predict the training mean' }}">Baseline</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for k, v in metrics_test.items() %}
+      <tr>
+        <th scope="row"><abbr title="{{ metric_help[k] if metric_help and metric_help.get(k) else '' }}">{{ k }}</abbr></th>
+        <td>{{ "%.4f"|format(metrics_train[k]|float) if metrics_train and k in metrics_train else "—" }}</td>
+        <td>
+          <strong>{{ "%.4f"|format(v|float) }}</strong>
+          {% if metric_interpretation and metric_interpretation.metrics.get(k) and metric_interpretation.metrics[k].label != 'N/A' %}
+            <span class="metric-badge metric-badge-{{ metric_interpretation.metrics[k].tone }}">{{ metric_interpretation.metrics[k].label }}</span>
+          {% endif %}
+        </td>
+        {% if metrics_baseline %}<td class="metric-baseline">{{ "%.4f"|format(metrics_baseline[k]|float) if k in metrics_baseline else "—" }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

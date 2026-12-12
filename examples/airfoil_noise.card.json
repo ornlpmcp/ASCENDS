@@ -1,0 +1,58 @@
+{
+  "kind": "airfoil",
+  "order": 3,
+  "featured": false,
+  "title": "Airfoil self-noise",
+  "domain": "Aerospace",
+  "task": "r",
+  "target": "SoundPressure",
+  "question": "How loud is an airfoil, given frequency, angle, size, and flow speed?",
+  "summary": "1,503 wind-tunnel measurements of NACA 0012 airfoil sections in an anechoic tunnel.",
+  "learn": "Noise depends on frequency in a strongly non-linear way, so linear models score poorly and trees do much better.",
+  "source": {
+    "name": "UCI Machine Learning Repository: Airfoil Self-Noise (NASA)",
+    "citation": "T. F. Brooks, D. S. Pope, M. A. Marcolini, \"Airfoil self-noise and prediction\", NASA Reference Publication 1218 (1989). Dataset: https://doi.org/10.24432/C5VW2C",
+    "url": "https://archive.ics.uci.edu/dataset/291/airfoil+self+noise"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "columns": [
+    {
+      "name": "Frequency",
+      "unit": "Hz",
+      "meaning": "Frequency band"
+    },
+    {
+      "name": "AttackAngle",
+      "unit": "deg",
+      "meaning": "Angle of attack"
+    },
+    {
+      "name": "ChordLength",
+      "unit": "m",
+      "meaning": "Chord length"
+    },
+    {
+      "name": "Velocity",
+      "unit": "m/s",
+      "meaning": "Free-stream velocity"
+    },
+    {
+      "name": "DisplacementThickness",
+      "unit": "m",
+      "meaning": "Suction-side boundary-layer displacement thickness"
+    },
+    {
+      "name": "SoundPressure",
+      "unit": "dB",
+      "meaning": "Scaled sound pressure level (target)"
+    }
+  ],
+  "lessons": [
+    "Each tunnel setting (chord, angle, speed) is measured at many frequencies, so rows come in groups. A random split puts the same setting in train and test; ask what score you would get for an untested setting."
+  ],
+  "cautions": [],
+  "file": "airfoil_noise.csv"
+}

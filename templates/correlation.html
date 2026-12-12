@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% block title %}ASCENDS — Correlation{% endblock %}
+{% block title %}ASCENDS — Explore{% endblock %}
 {% block content %}
+<div class="step-page">
+{% set page_step, page_title = 1, "Explore" %}
+{% set page_question = "Which inputs move " ~ (target if target else "your output") ~ " at all, and how?" %}
+{% include "_page_head.html" %}
 <section class="panel">
-  <h2>Correlation</h2>
 
   <!-- Upload form -->
   <form
@@ -10,15 +13,23 @@
     action="/correlation/upload"
     method="post"
     enctype="multipart/form-data"
-    {% if ws_id %}onsubmit="return confirm('Uploading a new CSV will reset your current selections. Continue?');"{% endif %}
+    {% if ws_id %}data-confirm="Uploading a new CSV will reset your current selections. Continue?"{% endif %}
   >
     <label>Upload CSV:</label>
     <input type="file" name="csvfile" accept=".csv">
     <button class="btn btn-sm" type="submit">Preview</button>
     {% if csv_path %}
-      <span class="ml-2"><strong>Loaded:</strong> {{ csv_path }}</span>
+      <span class="ml-2"><strong>Loaded:</strong> {{ csv_path|basename }}</span>
     {% endif %}
   </form>
+
+  {% set card = data_card_for(csv_path) %}
+  {% if card %}
+    <details class="datacard-inline">
+      <summary>About this data: {{ card.title }} ({{ card.license.name }})</summary>
+      {% include "_datacard_body.html" %}
+    </details>
+  {% endif %}
 
   {% if error %}
     <div class="notice notice-error">
@@ -255,6 +266,19 @@
               <img src="{{ chart_url }}" alt="correlation chart {{ active_metric }}">
             </div>
           </div>
+          {% if inputs and target and ws_id %}
+          <div class="subcard mt-3 feature-scatter">
+            <label for="scatter-feature"><strong>See one input against {{ target }}:</strong></label>
+            <select class="select" id="scatter-feature" data-ws="{{ ws_id }}">
+              {% for col in inputs %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+            </select>
+            <p class="muted small mt-1">Pearson only sees straight-line trends. If MI or dCor ranks an input high but Pearson does not, look for a curve here.</p>
+            <figure class="plot-box mt-2">
+              <div id="scatter-chart" class="js-chart"></div>
+              <img id="scatter-img" class="chart-fallback" alt="Scatter of the selected input against {{ target }}">
+            </figure>
+          </div>
+          {% endif %}
           {% else %}
           <div id="corr-chart" class="chart-placeholder mt-3">
             <em>Charts and tables will appear here after you run.</em>
@@ -266,4 +290,8 @@
     </div>
   </div>
 </section>
+</div>
+<script src="{{ asset('vendor/plotly-basic-4.3.1.min.js') }}" defer></script>
+<script src="{{ asset('js/charts.js') }}" defer></script>
+<script src="{{ asset('js/feature-scatter.js') }}" defer></script>
 {% endblock content %}

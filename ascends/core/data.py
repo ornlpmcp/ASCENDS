@@ -4,6 +4,8 @@ import logging
 import re
 from typing import Tuple, Optional
 import pandas as pd
+
+from ascends.utils.validation import task_code
 from dataclasses import dataclass
 from sklearn.model_selection import (
     train_test_split,
@@ -76,7 +78,7 @@ def prepare_numeric_features(
     Classification targets may remain categorical strings. Regression targets are
     coerced to numeric so invalid target values are dropped before fitting.
     """
-    task_key = (task or "r").lower()
+    task_key = task_code(task, default="r")
     skipped_identifier: list[str] = []
     skipped_non_numeric: list[str] = []
     used_inputs: list[str] = []
@@ -199,7 +201,174 @@ def align_to_features(df: pd.DataFrame, features: list[str]) -> pd.DataFrame:
     return df_dum.reindex(columns=features, fill_value=0)
 
 
-# TODO: Implement additional data processing functions if needed.
+MAX_LISTED_COLUMNS = 5
+ROWS_PER_INPUT_GUIDE = 10
+OUTLIER_IQR_FACTOR = 3.0
+IMBALANCE_SHARE = 0.2
+OUTLIER_MAX_SHARE = 0.02
+
+
+def _list_columns(columns: list[str]) -> str:
+    shown = ", ".join(str(c) for c in columns[:MAX_LISTED_COLUMNS])
+    extra = len(columns) - MAX_LISTED_COLUMNS
+    return f"{shown} (+{extra} more)" if extra > 0 else shown
+
+
+def diagnose_dataset(
+    df: pd.DataFrame, target: str, inputs: list[str], task: str = "r"
+) -> list[dict[str, str]]:
+    """Plain-language data checks shown before training.
+
+    Returns a list of ``{"level": "warning" | "info" | "ok", "message": ...}``.
+    The checks only describe the data; they never change it.
+    """
+    task = task_code(task, default="r")
+    checks: list[dict[str, str]] = []
+
+    def add(level: str, message: str) -> None:
+        checks.append({"level": level, "message": message})
+
+    inputs = [c for c in inputs if c in df.columns and c != target]
+    if target not in df.columns or not inputs:
+        return checks
+    frame = df[inputs + [target]]
+    n_rows = len(frame)
+
+    target_missing = int(frame[target].isna().sum())
+    if target_missing:
+        add("warning", f"Target '{target}' is empty in {target_missing} of {n_rows} rows; those rows cannot be used.")
+
+    missing = frame[inputs].isna().sum()
+    missing = missing[missing > 0].sort_values(ascending=False)
+    if len(missing):
+        parts = [f"{col} ({int(n)})" for col, n in missing.items()]
+        rows_affected = int(frame[inputs].isna().any(axis=1).sum())
+        add(
+            "warning",
+            f"Missing values in {_list_columns(parts)}. {rows_affected} of {n_rows} rows "
+            "will be removed before training.",
+        )
+
+    identifiers = [c for c in inputs if is_likely_identifier_column(c)]
+    if identifiers:
+        add("warning", f"Looks like an ID or index, not a measurement: {_list_columns(identifiers)}. It will be skipped.")
+
+    numeric_inputs = [c for c in inputs if pd.api.types.is_numeric_dtype(frame[c])]
+    text_inputs = [c for c in inputs if c not in numeric_inputs and c not in identifiers]
+    if text_inputs:
+        add("info", f"Text columns will be skipped as inputs: {_list_columns(text_inputs)}.")
+
+    constant = [c for c in inputs if frame[c].nunique(dropna=True) <= 1]
+    if constant:
+        add("warning", f"Same value in every row, so it cannot explain anything: {_list_columns(constant)}.")
+
+    outlier_cols: list[str] = []
+    for col in numeric_inputs + ([target] if pd.api.types.is_numeric_dtype(frame[target]) else []):
+        values = frame[col].dropna()
+        if len(values) < 8:
+            continue
+        q1, q3 = values.quantile(0.25), values.quantile(0.75)
+        iqr = q3 - q1
+        if iqr <= 0:
+            continue
+        n_out = int(((values < q1 - OUTLIER_IQR_FACTOR * iqr) | (values > q3 + OUTLIER_IQR_FACTOR * iqr)).sum())
+        # Many "extreme" values usually mean a skewed or multi-mode variable
+        # (e.g. different process routes), not typos; only flag rare ones.
+        if 0 < n_out <= max(1, int(OUTLIER_MAX_SHARE * len(values))):
+            outlier_cols.append(f"{col} ({n_out})")
+    if outlier_cols:
+        add(
+            "info",
+            f"Extreme values far outside the typical range in {_list_columns(outlier_cols)}. "
+            "Check for typos or unit mix-ups; keep them if they are real.",
+        )
+
+    duplicates = int(frame.duplicated().sum())
+    if duplicates:
+        add(
+            "info",
+            f"{duplicates} rows are exact duplicates. Repeated experiments are fine, but copies "
+            "can land in both train and test and make the test score look better than it is.",
+        )
+
+    usable_inputs = [c for c in numeric_inputs if c not in identifiers and c not in constant]
+    if usable_inputs and n_rows < ROWS_PER_INPUT_GUIDE * len(usable_inputs):
+        add(
+            "warning",
+            f"{n_rows} rows for {len(usable_inputs)} inputs. With fewer than about "
+            f"{ROWS_PER_INPUT_GUIDE} rows per input, a model can find patterns that are not real. "
+            "Consider fewer inputs or more experiments.",
+        )
+
+    y = frame[target].dropna()
+    if task == "c":
+        counts = y.value_counts()
+        if len(counts) >= 2:
+            share = counts.min() / counts.sum()
+            if share < IMBALANCE_SHARE:
+                add(
+                    "warning",
+                    f"Class imbalance: '{counts.idxmin()}' is only {share:.0%} of rows. "
+                    "Accuracy can look good while that class is always missed; watch F1 and the confusion matrix.",
+                )
+        if pd.api.types.is_float_dtype(y) and y.nunique() > 20:
+            add("info", f"Target '{target}' has {y.nunique()} different numeric values. Did you mean regression?")
+    elif pd.api.types.is_numeric_dtype(y) and 1 < y.nunique() <= 5:
+        add(
+            "info",
+            f"Target '{target}' has only {y.nunique()} different values. If they are categories, use classification.",
+        )
+    elif not pd.api.types.is_numeric_dtype(y):
+        add("warning", f"Target '{target}' is text. Regression needs a numeric target; use classification.")
+
+    if not any(c["level"] == "warning" for c in checks):
+        checks.insert(
+            0,
+            {"level": "ok", "message": f"No blocking data problems found: {n_rows} rows, {len(inputs)} inputs."},
+        )
+    return checks
+
+
+def compare_prediction_columns(
+    columns: list[str], inputs: list[str], target: Optional[str] = None
+) -> dict[str, list]:
+    """Compare a prediction CSV's columns with the inputs a model was trained on.
+
+    Returns ``missing`` (required inputs not found), ``case_matched``
+    (``(expected, found)`` pairs matched ignoring case), and ``ignored``
+    (columns the model will not use, excluding the target).
+    """
+    lower: dict[str, list[str]] = {}
+    for column in columns:
+        lower.setdefault(str(column).lower(), []).append(column)
+    missing: list[str] = []
+    case_matched: list[tuple[str, str]] = []
+    used: set[str] = set()
+    for feature in inputs:
+        if feature in columns:
+            used.add(feature)
+            continue
+        candidates = lower.get(str(feature).lower(), [])
+        if len(candidates) == 1:
+            case_matched.append((feature, candidates[0]))
+            used.add(candidates[0])
+        else:
+            missing.append(feature)
+    ignored = [c for c in columns if c not in used and c != target]
+    return {"missing": missing, "case_matched": case_matched, "ignored": ignored}
+
+
+def prediction_column_notices(comparison: dict[str, list]) -> list[str]:
+    """Plain-language notices for a prediction column comparison (excluding missing)."""
+    notices: list[str] = []
+    if comparison["case_matched"]:
+        pairs = ", ".join(f"{found} → {expected}" for expected, found in comparison["case_matched"])
+        notices.append(f"Matched columns by name ignoring upper/lower case: {pairs}.")
+    if comparison["ignored"]:
+        notices.append(
+            f"Ignored columns the model was not trained on: {_list_columns([str(c) for c in comparison['ignored']])}."
+        )
+    return notices
 
 
 def split_group_or_time(

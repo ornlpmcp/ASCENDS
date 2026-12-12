@@ -1,0 +1,160 @@
+{
+  "kind": "fatigue",
+  "order": 1,
+  "featured": true,
+  "title": "Steel fatigue strength",
+  "domain": "Materials",
+  "task": "r",
+  "target": "Fatigue",
+  "question": "Which composition and heat-treatment variables control fatigue strength?",
+  "summary": "437 steels with composition, processing, and inclusion measurements, and their rotating-bending fatigue strength.",
+  "learn": "A real lab-style dataset. Compare a linear model with tree models, then score 50 untested candidate steels in Plan next.",
+  "candidates": "fatigue_inputs_sample50.csv",
+  "source": {
+    "name": "NIMS MatNavi fatigue data, as compiled in Agrawal et al. (2014)",
+    "citation": "A. Agrawal, P. D. Deshpande, A. Cecen, G. P. Basavarsu, A. N. Choudhary, S. R. Kalidindi, \"Exploration of data science techniques to predict fatigue strength of steel from composition and processing parameters\", Integrating Materials and Manufacturing Innovation 3, 8 (2014).",
+    "url": "https://doi.org/10.1186/2193-9772-3-8"
+  },
+  "license": {
+    "name": "Published with an open-access article; original data from NIMS MatNavi",
+    "url": "https://doi.org/10.1186/2193-9772-3-8"
+  },
+  "columns": [
+    {
+      "name": "NT",
+      "unit": "°C",
+      "meaning": "Normalizing temperature"
+    },
+    {
+      "name": "THT",
+      "unit": "°C",
+      "meaning": "Through-hardening temperature"
+    },
+    {
+      "name": "THt",
+      "unit": "min",
+      "meaning": "Through-hardening time"
+    },
+    {
+      "name": "THQCr",
+      "unit": "°C/h",
+      "meaning": "Cooling rate after through hardening"
+    },
+    {
+      "name": "CT",
+      "unit": "°C",
+      "meaning": "Carburizing temperature"
+    },
+    {
+      "name": "Ct",
+      "unit": "min",
+      "meaning": "Carburizing time"
+    },
+    {
+      "name": "DT",
+      "unit": "°C",
+      "meaning": "Diffusion temperature"
+    },
+    {
+      "name": "Dt",
+      "unit": "min",
+      "meaning": "Diffusion time"
+    },
+    {
+      "name": "QmT",
+      "unit": "°C",
+      "meaning": "Quenching-media temperature (for carburizing)"
+    },
+    {
+      "name": "TT",
+      "unit": "°C",
+      "meaning": "Tempering temperature"
+    },
+    {
+      "name": "Tt",
+      "unit": "min",
+      "meaning": "Tempering time"
+    },
+    {
+      "name": "TCr",
+      "unit": "°C/h",
+      "meaning": "Cooling rate after tempering"
+    },
+    {
+      "name": "C",
+      "unit": "wt%",
+      "meaning": "Carbon"
+    },
+    {
+      "name": "Si",
+      "unit": "wt%",
+      "meaning": "Silicon"
+    },
+    {
+      "name": "Mn",
+      "unit": "wt%",
+      "meaning": "Manganese"
+    },
+    {
+      "name": "P",
+      "unit": "wt%",
+      "meaning": "Phosphorus"
+    },
+    {
+      "name": "S",
+      "unit": "wt%",
+      "meaning": "Sulfur"
+    },
+    {
+      "name": "Ni",
+      "unit": "wt%",
+      "meaning": "Nickel"
+    },
+    {
+      "name": "Cr",
+      "unit": "wt%",
+      "meaning": "Chromium"
+    },
+    {
+      "name": "Cu",
+      "unit": "wt%",
+      "meaning": "Copper"
+    },
+    {
+      "name": "Mo",
+      "unit": "wt%",
+      "meaning": "Molybdenum"
+    },
+    {
+      "name": "RedRatio",
+      "unit": "—",
+      "meaning": "Reduction ratio from ingot to bar"
+    },
+    {
+      "name": "dA",
+      "unit": "—",
+      "meaning": "Area proportion of inclusions deformed by plastic work"
+    },
+    {
+      "name": "dB",
+      "unit": "—",
+      "meaning": "Area proportion of inclusions in discontinuous arrays"
+    },
+    {
+      "name": "dC",
+      "unit": "—",
+      "meaning": "Area proportion of isolated inclusions"
+    },
+    {
+      "name": "Fatigue",
+      "unit": "MPa",
+      "meaning": "Rotating-bending fatigue strength at 10⁷ cycles (target)"
+    }
+  ],
+  "lessons": [
+    "Steels that were not carburized carry placeholder values (CT = 30, Ct = 0, as in 389 of 437 rows), so a column can mean 'step not done' as well as a setting.",
+    "Tempering temperature and carbon content dominate in most models; check whether that matches metallurgy before trusting the rest of the ranking."
+  ],
+  "cautions": [],
+  "file": "fatigue.csv"
+}

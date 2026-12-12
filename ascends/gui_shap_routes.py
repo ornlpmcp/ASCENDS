@@ -1,6 +1,8 @@
-"""SHAP and feature-importance routes for the ASCENDS FastAPI GUI."""
+"""Understand step: SHAP, feature effects, and the page that gathers them."""
 
 from __future__ import annotations
+
+import logging
 
 import json
 import time
@@ -8,6 +10,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
+from ascends.utils.csv_io import read_user_csv
+from ascends.utils.validation import canonicalize_task
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -15,10 +19,13 @@ from fastapi.templating import Jinja2Templates
 from ascends.core.data import prepare_numeric_features
 from ascends.core.explain import (
     explain_model as core_explain,
+    importance_table_rows,
     save_default_shap_plot,
     save_importance_plot,
 )
 from ascends.gui_plotting import train_img_dir
+
+logger = logging.getLogger(__name__)
 
 
 def _prepare_shap_frame(
@@ -71,6 +78,9 @@ def _add_training_outputs(ctx: dict[str, Any], rec: dict[str, Any] | None) -> No
     ctx["metrics_train"] = rec.get("metrics_train")
     ctx["metrics_test"] = rec.get("metrics_test")
     ctx["parity_img_url"] = rec.get("parity_img_url")
+    ctx.update(rec.get("display") or {})
+    if rec.get("params"):
+        ctx["train_params"] = rec["params"]
 
 
 def _add_shap_table(ctx: dict[str, Any], ws_dir: Path) -> None:
@@ -78,10 +88,9 @@ def _add_shap_table(ctx: dict[str, Any], ws_dir: Path) -> None:
     if not shap_csv.exists():
         return
     try:
-        df_shap = pd.read_csv(shap_csv).head(10)
-        ctx["shap_rows"] = df_shap.values.tolist()
-    except Exception:
-        pass
+        ctx["shap_rows"] = importance_table_rows(pd.read_csv(shap_csv))
+    except Exception as exc:
+        logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
 
 
 def create_shap_router(
@@ -117,7 +126,7 @@ def create_shap_router(
             ctx["train_error"] = (
                 "No trained model found in this workspace. Train first, then run SHAP."
             )
-            return templates.TemplateResponse("train.html", ctx)
+            return templates.TemplateResponse("understand.html", ctx)
 
         _add_training_outputs(ctx, rec)
 
@@ -130,14 +139,14 @@ def create_shap_router(
             ctx["train_error"] = (
                 "Insufficient training context for SHAP. Re-train and try again."
             )
-            return templates.TemplateResponse("train.html", ctx)
+            return templates.TemplateResponse("understand.html", ctx)
 
         try:
-            df = pd.read_csv(csv_path)
+            df = read_user_csv(csv_path)
             df2 = _prepare_shap_frame(df, list(inputs), target, str(task))
             X = df2[inputs]
             y = df2[target]
-            task_name = "classification" if str(task).lower() == "c" else "regression"
+            task_name = canonicalize_task(task)
             expl = core_explain(
                 model=est,
                 X=X,
@@ -145,10 +154,12 @@ def create_shap_router(
                 task=task_name,
                 max_samples=max(50, int(max_samples)),
                 random_state=42,
+                target_name=str(target),
             )
         except Exception as e:
             ctx["train_error"] = f"SHAP failed: {e}"
-            return templates.TemplateResponse("train.html", ctx)
+            ctx["error_section"] = "why"
+            return templates.TemplateResponse("understand.html", ctx)
 
         data_dir = ws_dir(ws_id) / "train"
         data_dir.mkdir(parents=True, exist_ok=True)
@@ -205,13 +216,21 @@ def create_shap_router(
         ctx["shap_img_url"] = (
             f"/static/workspace/{ws_id}/train/{selected_png.name}?ts={int(time.time())}"
         )
-        ctx["shap_rows"] = imp_df.head(10).values.tolist()
+        ctx["shap_rows"] = importance_table_rows(imp_df)
         if expl.get("warning"):
             ctx["shap_warning"] = expl["warning"]
+        rec.setdefault("display", {}).update(
+            {
+                "shap_img_url": ctx["shap_img_url"],
+                "shap_rows": ctx["shap_rows"],
+                "shap_warning": ctx.get("shap_warning"),
+                "shap_method": expl.get("method"),
+            }
+        )
 
         mf["shap_view"] = shap_view
         save_manifest(ws_id, mf)
-        return templates.TemplateResponse("train.html", ctx)
+        return templates.TemplateResponse("understand.html", ctx)
 
     @router.post("/train/shap/view", response_class=HTMLResponse)
     async def train_shap_view(
@@ -253,6 +272,24 @@ def create_shap_router(
             )
 
         _add_shap_table(ctx, ws_dir(ws_id))
-        return templates.TemplateResponse("train.html", ctx)
+        rec = last_train.get(ws_id)
+        if rec and ctx.get("shap_img_url"):
+            rec.setdefault("display", {})["shap_img_url"] = ctx["shap_img_url"]
+        return templates.TemplateResponse("understand.html", ctx)
+
+    @router.get("/understand", response_class=HTMLResponse)
+    async def understand_page(request: Request, ws_id: str | None = None) -> HTMLResponse:
+        """Should I trust this model, and why does it predict what it does?"""
+        ws = ws_id or request.query_params.get("ws_id")
+        mf = (load_manifest(ws) or {}) if ws else {}
+        ctx = _train_context(request, ws, mf, list_saved_runs()) if ws else {
+            "request": request,
+            "saved_runs": list_saved_runs(),
+        }
+        shap_view = str(mf.get("shap_view", "default")).lower()
+        ctx["shap_view"] = shap_view if shap_view in {"ascends", "default"} else "default"
+        if ws:
+            _add_training_outputs(ctx, last_train.get(ws))
+        return templates.TemplateResponse("understand.html", ctx)
 
     return router

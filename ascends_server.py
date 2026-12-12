@@ -8,12 +8,16 @@ from typing import Optional, Dict, Any
 from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 import pandas as pd
-import time
 from urllib.parse import quote
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from dataclasses import asdict
+from ascends.utils.csv_io import read_user_csv
+from ascends.core.missions import get_mission, missions_for_display
+from ascends.core.datacards import load_card, list_cards
+from ascends.core.nn_ensemble import mlx_available
 from ascends.gui_correlation_routes import create_correlation_router
 from ascends.gui_predict_routes import create_predict_router
 from ascends.gui_run_registry import (
@@ -26,6 +30,8 @@ from ascends.gui_shap_routes import create_shap_router
 from ascends.gui_saved_run_routes import create_saved_run_router
 from ascends.gui_train_select_routes import create_train_select_router
 from ascends.gui_train_run_routes import create_train_run_router
+from ascends.core.data import diagnose_dataset
+from ascends.core.models import lineup_for_display
 from ascends.gui_workflow import build_workflow_steps, create_sample_workspace
 
 logger = logging.getLogger("ascends.gui")
@@ -33,9 +39,23 @@ logger = logging.getLogger("ascends.gui")
 try:
     APP_VERSION = package_version("ascends")
 except PackageNotFoundError:
-    APP_VERSION = "0.9.0"
+    APP_VERSION = "0.10.0"
 
 app = FastAPI(title="ASCENDS GUI", version=APP_VERSION)
+
+
+@app.middleware("http")
+async def _frame_policy(request: Request, call_next):
+    """Refuse to be framed by other sites.
+
+    frame-ancestors only works as an HTTP header (browsers ignore it in a
+    <meta> tag). The rest of the policy stays in base.html's <meta> tag so
+    standalone saved reports, which use inline styles, still render.
+    """
+    response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return response
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -75,6 +95,28 @@ class ASCENDSJinja2Templates(Jinja2Templates):
 
 
 templates = ASCENDSJinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.globals["model_lineup"] = lineup_for_display()
+# Data card for a bundled CSV, or None (P4-01).
+templates.env.globals["data_card_for"] = lambda path: load_card(path) if path else None
+# Whether the neural-network ensemble can use the Apple GPU on this machine.
+templates.env.globals["nn_gpu_available"] = mlx_available()
+
+
+def _asset_url(path: str) -> str:
+    """URL for a file under static/ with its modification time as a cache-buster.
+
+    Without it, browsers keep running old JS/CSS after ASCENDS is updated.
+    """
+    try:
+        version = int((STATIC_DIR / path).stat().st_mtime)
+    except OSError:
+        version = 0
+    return f"/static/{path}?v={version}"
+
+
+templates.env.globals["asset"] = _asset_url
+# Show file names, never absolute paths, in the GUI (P2-13).
+templates.env.filters["basename"] = lambda value: Path(str(value)).name if value else ""
 
 
 def _manifest_path(ws_id: str) -> Path:
@@ -95,6 +137,31 @@ def _load_manifest(ws_id: str) -> Dict[str, Any]:
     return {}
 
 
+_DATA_CHECK_CACHE: Dict[tuple, list] = {}
+
+
+def _data_checks_for(mf: Dict[str, Any], task: str) -> list:
+    """Run (and cache) pre-training data checks for a workspace manifest."""
+    csv_path, target, inputs = mf.get("csv_path"), mf.get("target"), mf.get("inputs") or []
+    if not csv_path or not target or not inputs:
+        return []
+    try:
+        mtime = Path(csv_path).stat().st_mtime
+    except OSError:
+        return []
+    key = (csv_path, mtime, target, tuple(inputs), task)
+    if key not in _DATA_CHECK_CACHE:
+        if len(_DATA_CHECK_CACHE) > 32:
+            _DATA_CHECK_CACHE.clear()
+        try:
+            df = read_user_csv(csv_path)
+            _DATA_CHECK_CACHE[key] = diagnose_dataset(df, target, list(inputs), task)
+        except Exception as exc:
+            logger.warning("Data check skipped: %s", exc)
+            _DATA_CHECK_CACHE[key] = []
+    return _DATA_CHECK_CACHE[key]
+
+
 def _add_workflow_context(ctx: Dict[str, Any]) -> None:
     """Add workflow step state to every GUI template context."""
     request = ctx.get("request")
@@ -107,6 +174,21 @@ def _add_workflow_context(ctx: Dict[str, Any]) -> None:
         ctx.setdefault("ws_id", ws)
         ctx.setdefault("inputs", mf.get("inputs", []))
         ctx.setdefault("target", mf.get("target"))
+    # Every Train/Understand response (save, delete, column edits, SHAP, ...)
+    # keeps showing the last trained model's result for this workspace.
+    rec = LAST_TRAIN.get(ws) if ws else None
+    if rec and path.startswith(("/train", "/understand")) and "metrics_test" not in ctx:
+        for key, value in (rec.get("display") or {}).items():
+            ctx.setdefault(key, value)
+        if rec.get("params"):
+            ctx.setdefault("train_params", rec["params"])
+    if mf and path.startswith("/train") and "data_checks" not in ctx:
+        params = ctx.get("train_params") or mf.get("train_params") or {}
+        task = str(params.get("task") or mf.get("task") or "r")
+        ctx["data_checks"] = _data_checks_for(
+            {**mf, "inputs": ctx.get("inputs") or mf.get("inputs"), "target": ctx.get("target") or mf.get("target")},
+            task,
+        )
     saved_runs = ctx.get("saved_runs")
     if saved_runs is None:
         saved_runs = _list_saved_runs()
@@ -123,28 +205,46 @@ def _add_workflow_context(ctx: Dict[str, Any]) -> None:
 templates.context_enricher = _add_workflow_context
 
 
-def _available_samples() -> list[dict[str, str]]:
-    samples = [
-        {
-            "kind": "regression",
-            "label": "Start with Sample Regression Data",
-            "path": BASE_DIR / "examples" / "BostonHousing.csv",
-            "target": "medv",
-            "task": "r",
-        },
-        {
-            "kind": "classification",
-            "label": "Start with Sample Classification Data",
-            "path": BASE_DIR / "examples" / "iris.csv",
-            "target": "Name",
-            "task": "c",
-        },
-    ]
-    return [
-        {**sample, "path": str(sample["path"])}
-        for sample in samples
-        if Path(sample["path"]).exists()
-    ]
+_SAMPLE_SHAPES: Dict[str, tuple[int, int]] = {}
+
+
+def _sample_shape(path: Path) -> tuple[int, int]:
+    """Return (rows, columns) for a bundled sample CSV, cached per path."""
+    key = str(path)
+    if key not in _SAMPLE_SHAPES:
+        df = pd.read_csv(path)
+        _SAMPLE_SHAPES[key] = (int(df.shape[0]), int(df.shape[1]))
+    return _SAMPLE_SHAPES[key]
+
+
+TASK_LABELS = {"r": "Regression", "c": "Classification"}
+
+
+def _available_samples() -> list[dict[str, Any]]:
+    """Bundled practice datasets for the Home page, built from their data cards."""
+    available: list[dict[str, Any]] = []
+    for card in list_cards(BASE_DIR / "examples"):
+        rows, columns = _sample_shape(Path(card["path"]))
+        n_excluded = len(card.get("exclude") or [])
+        available.append(
+            {
+                **card,
+                "label": f"Start with {card['title']}",
+                "task_label": TASK_LABELS.get(card["task"], card["task"]),
+                "rows": rows,
+                "n_inputs": columns - 1 - n_excluded,
+            }
+        )
+    return available
+
+
+@app.get("/data/{kind}", response_class=HTMLResponse)
+async def data_card_page(request: Request, kind: str) -> HTMLResponse:
+    """Full data card for one bundled dataset (P4-01)."""
+    sample = next((s for s in _available_samples() if s["kind"] == kind), None)
+    if not sample:
+        return HTMLResponse("Not found", status_code=404)
+    return templates.TemplateResponse("datacard.html", {"request": request, "card": sample})
 
 
 @app.get("/favicon.ico")
@@ -166,13 +266,42 @@ def health() -> Dict[str, Any]:
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse("home.html", {"request": request, "sample_data": _available_samples()})
+    return templates.TemplateResponse(
+        "home.html",
+        {"request": request, "sample_data": _available_samples(), "app_version": APP_VERSION},
+    )
+
+
+@app.get("/missions", response_class=HTMLResponse)
+async def missions_page(request: Request) -> HTMLResponse:
+    """Guided missions (P4-05)."""
+    titles = {s["kind"]: s["title"] for s in _available_samples()}
+    missions = [
+        {**m, "dataset_title": titles.get(m["dataset"], m["dataset"])}
+        for m in missions_for_display()
+        if m["dataset"] in titles
+    ]
+    return templates.TemplateResponse("missions.html", {"request": request, "missions": missions})
+
+
+def _mission_for_workspace(ws: Optional[str]) -> Optional[dict[str, Any]]:
+    """The mission a workspace was started for, for the panel on every step page."""
+    if not ws:
+        return None
+    mission = get_mission((_load_manifest(ws) or {}).get("mission"))
+    return asdict(mission) if mission else None
+
+
+templates.env.globals["mission_for"] = _mission_for_workspace
 
 
 @app.post("/sample/start")
-async def start_sample(kind: str = Form(...)) -> RedirectResponse:
+async def start_sample(kind: Optional[str] = Form(None), mission: Optional[str] = Form(None)) -> RedirectResponse:
     sample_by_kind = {sample["kind"]: sample for sample in _available_samples()}
-    sample = sample_by_kind.get(kind)
+    chosen = get_mission(mission)
+    if chosen:
+        kind = chosen.dataset
+    sample = sample_by_kind.get(kind or "")
     if not sample:
         return RedirectResponse(url="/", status_code=303)
     ws_id = create_sample_workspace(
@@ -180,14 +309,10 @@ async def start_sample(kind: str = Form(...)) -> RedirectResponse:
         workspace_dir=WORKSPACE_DIR,
         target=sample["target"],
         task=sample["task"],
+        exclude=sample.get("exclude") or [],
+        mission=chosen.id if chosen else None,
     )
     return RedirectResponse(url=f"/correlation?ws_id={quote(ws_id)}", status_code=303)
-
-@app.get("/ui-lab", response_class=HTMLResponse)
-async def ui_lab(request: Request) -> HTMLResponse:
-    """TS + utility-first UI proof page."""
-    return templates.TemplateResponse("ui_lab.html", {"request": request})
-
 
 # Replace /train GET with context that loads manifest using ws_id or cookie
 # Replace the /train GET to load manifest by ws_id (from query or cookie)
@@ -211,24 +336,11 @@ async def train_page(request: Request, ws_id: Optional[str] = None) -> HTMLRespo
             "shap_view": shap_view,
         })
 
-        # Prefer SHAP's beeswarm view, then fall back to ASCENDS' bar view for older runs.
-        shap_png = STATIC_DIR / "workspace" / ws / "train" / f"shap_importance_{shap_view}.png"
-        legacy_png = STATIC_DIR / "workspace" / ws / "train" / "shap_importance.png"
-        fallback_png = STATIC_DIR / "workspace" / ws / "train" / "shap_importance_ascends.png"
-        shap_csv = _ws_dir(ws) / "train" / "shap_importance.csv"
-        if shap_png.exists():
-            ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{shap_png.name}?ts={int(time.time())}"
-        elif shap_view == "default" and fallback_png.exists():
-            ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{fallback_png.name}?ts={int(time.time())}"
-        elif legacy_png.exists():
-            ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{legacy_png.name}?ts={int(time.time())}"
-        if shap_csv.exists():
-            try:
-                df_shap = pd.read_csv(shap_csv).head(10)
-                ctx["shap_rows"] = df_shap.values.tolist()
-            except Exception:
-                pass
-    # Always include saved runs for the bottom-right pane
+        # Show the last result for this workspace (it lives in memory only).
+        rec = LAST_TRAIN.get(ws)
+        if rec:
+            ctx.update(rec.get("display") or {})
+            ctx["train_params"] = rec.get("params", ctx["train_params"])
     ctx["saved_runs"] = _list_saved_runs()
     return templates.TemplateResponse("train.html", ctx)
 

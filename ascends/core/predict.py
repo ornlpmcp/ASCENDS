@@ -8,6 +8,8 @@ from pathlib import Path
 
 import joblib
 
+from ascends.utils.csv_io import read_user_csv
+
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +28,7 @@ def manifest_input_columns(manifest: dict[str, Any]) -> list[str]:
     csv_path = manifest.get("csv_path")
     if csv_path and Path(csv_path).is_file():
         try:
-            columns = list(pd.read_csv(csv_path, nrows=0).columns)
+            columns = list(read_user_csv(csv_path, nrows=0).columns)
         except Exception as exc:
             logger.warning("Could not read legacy training CSV schema: %s", exc)
         else:
@@ -42,9 +44,10 @@ def _load_manifest(run_dir: str) -> dict[str, Any]:
     try:
         import json
 
-        with open(manifest_path) as f:
+        with open(manifest_path, encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Could not read manifest %s: %s", manifest_path, exc)
         return {}
 
 
@@ -141,8 +144,14 @@ def prepare_prediction_frame(
 
 
 def batch_predict(
-    model_path: str, data: Any, out_dir: str = ".", run_dir: str = "."
-) -> dict[str, str]:
+    model_path: str,
+    data: Any,
+    out_dir: str = ".",
+    run_dir: str = ".",
+    with_proba: bool = False,
+    uncertainty: bool = False,
+    goal: str = "max",
+) -> dict[str, Any]:
     """Perform batch predictions with the model.
 
     Args:
@@ -171,21 +180,35 @@ def batch_predict(
     manifest = _load_manifest(run_dir)
     X_pred = prepare_prediction_frame(data, manifest)
 
-    # --- Generate predictions ---
-    y_pred = est.predict(X_pred)
+    from ascends.core.plan import out_of_range, plan_table
 
-    # --- Load the manifest to get the target ---
     target = manifest.get("target", None)
+    task = "c" if str(manifest.get("task", "r")).lower().startswith("c") else "r"
+    ranges = manifest.get("input_ranges") or {}
+    plan = plan_table(data, X_pred, est, target, task, ranges=ranges, goal=goal)
+    pred_col = plan["pred_col"]
 
-    # --- Decide the output column name ---
-    pred_col = f"{target}_pred" if target else "prediction"
+    # Keep the default output to the original columns plus the prediction;
+    # extra columns are opt-in so existing scripts see the same CSV.
+    keep = list(data.columns) + [pred_col]
+    if with_proba and task == "c":
+        keep += plan.get("proba_cols", []) + (["confidence"] if plan.get("proba_cols") else [])
+    if uncertainty and task == "r":
+        keep += [c for c in plan["frame"].columns if c == f"{pred_col}_std" or c.startswith("rank_")]
+        if ranges:
+            keep.append("outside_training_range")
+    out_df = plan["frame"][keep]
 
-    # --- Build the output DataFrame and save ---
-    out_df = data.copy()
-    out_df[pred_col] = y_pred
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     out_path = Path(out_dir) / "predictions.csv"
     out_df.to_csv(out_path, index=False)
 
-    # --- Return the actual column name and output path ---
-    return {"pred_col": pred_col, "out_path": str(out_path)}
+    n_outside = sum(1 for f in out_of_range(X_pred, ranges) if f) if ranges else None
+    return {
+        "pred_col": pred_col,
+        "out_path": str(out_path),
+        "n_outside": n_outside,
+        "spread_method": plan.get("spread_method"),
+        "has_proba": bool(plan.get("proba_cols")),
+        "task": task,
+    }

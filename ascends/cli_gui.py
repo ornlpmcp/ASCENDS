@@ -25,7 +25,7 @@ def gui(
     url = f"http://127.0.0.1:{port}"
     if open_browser:
         threading.Thread(target=_open_browser_when_ready, args=(url,), daemon=True).start()
-    typer.echo(f"🚀 Launching ASCENDS GUI on {url} (reload={reload})")
+    typer.echo(f"Launching ASCENDS GUI on {url} (reload={reload})")
     uvicorn.run("ascends_server:app", host="127.0.0.1", port=port, reload=reload)
 
 

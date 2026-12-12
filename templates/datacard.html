@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}ASCENDS — {{ card.title }}{% endblock %}
+{% block content %}
+<div class="step-page">
+  <section class="step-card">
+    <p class="field-help"><a href="/">← Home</a> · Data card</p>
+    <h1 class="step-card-title">{{ card.title }}</h1>
+    <p class="home-sample-q">{{ card.question }}</p>
+    {% include "_datacard_body.html" %}
+    <form action="/sample/start" method="post" class="mt-2">
+      <input type="hidden" name="kind" value="{{ card.kind }}">
+      <button class="btn btn-primary" type="submit">Open in Explore</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

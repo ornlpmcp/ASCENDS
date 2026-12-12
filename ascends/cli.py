@@ -3,6 +3,7 @@
 from ascends.cli_app import app
 
 # Import command modules for their Typer registration side effects.
+from ascends import cli_compare as _cli_compare  # noqa: F401
 from ascends import cli_correlation as _cli_correlation  # noqa: F401
 from ascends import cli_gui as _cli_gui  # noqa: F401
 from ascends import cli_parity as _cli_parity  # noqa: F401

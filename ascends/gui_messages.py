@@ -69,6 +69,12 @@ def friendly_error(exc: Exception, context: str) -> str:
     if isinstance(exc, ImportError) and "xgboost" in text_lower:
         return "XGBoost is not installed. Run `uv sync` to install."
 
+    if "invalid classes inferred" in text_lower:
+        return (
+            "XGBoost needs class labels encoded as 0, 1, 2, ... "
+            "Use Gradient boosting instead; it accepts text labels."
+        )
+
     if isinstance(exc, ValueError) and ("top-k" in text_lower or "top_k" in text_lower):
         return "Top-K must be a positive integer."
 

@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $RootDir
+$env:PYTHONUTF8 = "1"
 
 $AscendsExe = ".venv\Scripts\ascends.exe"
 if (-not (Test-Path $AscendsExe)) {

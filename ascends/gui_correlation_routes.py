@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any, Callable, Optional
 from uuid import uuid4
 
-import dcor
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
-from sklearn.feature_selection import mutual_info_classif, mutual_info_regression
 
+from ascends.utils.csv_io import read_user_csv, to_utf8
 from ascends.core.data import NON_ASCII_COLUMN_MESSAGE, prepare_numeric_features, warn_non_ascii_columns
 from ascends.gui_interpretation import small_dataset_warning, summarize_dataframe
 from ascends.gui_messages import (
@@ -27,7 +27,11 @@ from ascends.gui_messages import (
     non_numeric_columns_message,
     rows_removed_message,
 )
-from ascends.gui_plotting import plot_metric_bars
+from ascends.core.correlation import compute_correlations
+from ascends.utils.validation import task_code
+from ascends.gui_plotting import feature_target_data, feature_target_png, plot_metric_bars
+
+logger = logging.getLogger(__name__)
 
 PREVIEW_NROWS = 5
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -45,7 +49,9 @@ async def _save_csv(file: UploadFile, uploads_dir: Path) -> Path:
     if len(content) > MAX_UPLOAD_BYTES:
         mb = len(content) // (1024 * 1024)
         raise ValueError(f"File too large ({mb} MB). Maximum allowed is 50 MB.")
-    dest.write_bytes(content)
+    # Excel CSVs may be cp949/cp1252; store UTF-8 so every later read works.
+    utf8, _ = to_utf8(content)
+    dest.write_bytes(utf8)
     return dest
 
 
@@ -63,7 +69,7 @@ def _current_task_from_manifest(manifest: dict[str, Any]) -> str:
     corr_task = (manifest.get("corr") or {}).get("task")
     manifest_task = manifest.get("task")
     train_task = (manifest.get("train_params") or {}).get("task")
-    return corr_task or manifest_task or train_task or "r"
+    return task_code(corr_task or manifest_task or train_task, default="r")
 
 
 def _compute_correlations(
@@ -73,72 +79,8 @@ def _compute_correlations(
     metrics: list[str],
     task: str,
 ) -> dict[str, pd.DataFrame]:
-    if task == "c":
-        y = pd.Series(df[target]).astype("category").cat.codes.values
-    else:
-        y = df[target].values
-    x_frame = df[inputs]
-    out: dict[str, pd.DataFrame] = {}
-
-    if "pearson" in metrics:
-        vals = []
-        for column in inputs:
-            x = df[column].values
-            if np.std(x) == 0 or np.std(y) == 0:
-                vals.append((column, 0.0))
-            else:
-                r = np.corrcoef(x, y)[0, 1]
-                vals.append((column, float(r)))
-        out["pearson"] = pd.DataFrame(vals, columns=["feature", "score"]).sort_values(
-            by="score", key=lambda s: np.abs(s), ascending=False
-        )
-
-    if "spearman" in metrics:
-        vals = []
-        y_rank = pd.Series(y).rank(method="average").values
-        for column in inputs:
-            x_rank = df[column].rank(method="average").values
-            if np.std(x_rank) == 0 or np.std(y_rank) == 0:
-                vals.append((column, 0.0))
-            else:
-                r = np.corrcoef(x_rank, y_rank)[0, 1]
-                vals.append((column, float(r)))
-        out["spearman"] = pd.DataFrame(vals, columns=["feature", "score"]).sort_values(
-            by="score", key=lambda s: np.abs(s), ascending=False
-        )
-
-    if "mi" in metrics:
-        if task == "c":
-            mi_vals = mutual_info_classif(x_frame.values, y, random_state=0)
-        else:
-            mi_vals = mutual_info_regression(x_frame.values, y, random_state=0)
-        out["mi"] = pd.DataFrame({"feature": inputs, "score": mi_vals}).sort_values(
-            by="score", ascending=False
-        )
-
-    if "dcor" in metrics:
-        vals = []
-        y_f = np.asarray(y, dtype=np.float64)
-        n = len(y_f)
-        if n > 5000:
-            rng = np.random.RandomState(0)
-            idx = rng.choice(n, 5000, replace=False)
-            y_f = y_f[idx]
-            x_sub = x_frame.iloc[idx, :]
-        else:
-            x_sub = x_frame
-        for column in inputs:
-            x = np.asarray(x_sub[column].values, dtype=np.float64)
-            try:
-                score = float(dcor.distance_correlation(x, y_f))
-            except Exception:
-                score = 0.0
-            vals.append((column, score))
-        out["dcor"] = pd.DataFrame(vals, columns=["feature", "score"]).sort_values(
-            by="score", ascending=False
-        )
-
-    return out
+    """GUI wrapper around the shared core correlation computation."""
+    return compute_correlations(df, target, list(inputs), list(metrics), task)
 
 
 def _prepare_corr_dataframe(
@@ -147,7 +89,7 @@ def _prepare_corr_dataframe(
     inputs: list[str],
     task: str = "r",
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    raw = pd.read_csv(csv_path)
+    raw = read_user_csv(csv_path)
     cols = list(inputs) + [target]
     missing = [column for column in cols if column not in raw.columns]
     prepared = prepare_numeric_features(raw, inputs, target, task=task)
@@ -186,13 +128,13 @@ def _add_preview(ctx: dict[str, Any], csv_path: str | None, nrows: int = PREVIEW
     if not csv_path:
         return
     try:
-        df_preview = pd.read_csv(csv_path, nrows=nrows)
+        df_preview = read_user_csv(csv_path, nrows=nrows)
         ctx["preview_headers"] = list(df_preview.columns)
         ctx["preview_rows"] = df_preview.astype(object).where(pd.notnull(df_preview), None).values.tolist()
-        df_summary = pd.read_csv(csv_path)
+        df_summary = read_user_csv(csv_path)
         ctx["data_summary"] = summarize_dataframe(df_summary)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Data preview was skipped for %s: %s", csv_path, exc)
 
 
 def _add_non_ascii_notice(ctx: dict[str, Any], columns) -> None:
@@ -247,7 +189,7 @@ def create_correlation_router(
             try:
                 csv_path = artifacts.get(active_metric, {}).get("csv")
                 if csv_path:
-                    dfm = pd.read_csv(csv_path)
+                    dfm = read_user_csv(csv_path)
                     if active_metric in {"pearson", "spearman"}:
                         dfm = dfm.sort_values(by="score", key=lambda s: np.abs(s), ascending=False)
                     else:
@@ -256,8 +198,8 @@ def create_correlation_router(
                     if top_k and top_k > 0:
                         dfm = dfm.head(top_k)
                     metric_rows = dfm.values.tolist()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Correlation table could not be rebuilt: %s", exc)
             ctx.update(
                 {
                     "available_metrics": available,
@@ -277,6 +219,7 @@ def create_correlation_router(
         task: str = Form("r"),
         view: str = Form("wide"),
     ) -> HTMLResponse:
+        task = task_code(task, default="r")
         mf = load_manifest(ws_id)
         if not mf:
             ctx = {"request": request, "error": "Invalid session. Please re-upload CSV."}
@@ -494,7 +437,7 @@ def create_correlation_router(
             )
         saved = await _save_csv(csvfile, uploads_dir)
         try:
-            df = pd.read_csv(saved, nrows=PREVIEW_NROWS)
+            df = read_user_csv(saved, nrows=PREVIEW_NROWS)
             headers = list(df.columns)
             rows = df.astype(object).where(pd.notnull(df), None).values.tolist()
         except Exception as e:
@@ -513,7 +456,7 @@ def create_correlation_router(
             "selected": [],
         }
         save_manifest(ws_id, manifest)
-        data_summary = summarize_dataframe(pd.read_csv(saved))
+        data_summary = summarize_dataframe(read_user_csv(saved))
         ctx: dict[str, Any] = {
             "request": request,
             "ws_id": ws_id,
@@ -618,6 +561,38 @@ def create_correlation_router(
         _add_preview(ctx, mf.get("csv_path"), nrows=10)
         return templates.TemplateResponse("correlation.html", ctx)
 
+    @router.get("/correlation/scatter.png")
+    async def correlation_scatter(ws_id: str, feature: str) -> Response:
+        """One input against the target, so differences between metrics become visible."""
+        mf = load_manifest(ws_id) or {}
+        csv_path, target = mf.get("csv_path"), mf.get("target")
+        allowed = set(mf.get("inputs") or []) | set(mf.get("columns") or [])
+        if not csv_path or not target or feature not in allowed:
+            return Response(status_code=404)
+        try:
+            df = read_user_csv(csv_path, usecols=[feature, target])
+            png = feature_target_png(df, feature, target, _current_task_from_manifest(mf))
+        except Exception as exc:
+            logger.warning("Scatter plot failed for %s: %s", feature, exc)
+            return Response(status_code=422)
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @router.get("/correlation/scatter.json")
+    async def correlation_scatter_json(ws_id: str, feature: str) -> JSONResponse:
+        """Points for the interactive Explore scatter."""
+        mf = load_manifest(ws_id) or {}
+        csv_path, target = mf.get("csv_path"), mf.get("target")
+        allowed = set(mf.get("inputs") or []) | set(mf.get("columns") or [])
+        if not csv_path or not target or feature not in allowed:
+            return JSONResponse({"error": "Unknown workspace or column."}, status_code=404)
+        try:
+            df = read_user_csv(csv_path, usecols=[feature, target])
+            data = feature_target_data(df, feature, target, _current_task_from_manifest(mf))
+        except Exception as exc:
+            logger.warning("Scatter data failed for %s: %s", feature, exc)
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
     @router.get("/correlation/download_all")
     async def correlation_download_all(ws_id: str):
         mf = load_manifest(ws_id)
@@ -640,7 +615,7 @@ def create_correlation_router(
             if not csv_path:
                 continue
             try:
-                dfm = pd.read_csv(csv_path)
+                dfm = read_user_csv(csv_path)
             except Exception as e:
                 return JSONResponse({"error": f"Failed to read {metric_name} CSV: {e}"}, status_code=500)
             if "feature" not in dfm.columns or "score" not in dfm.columns:

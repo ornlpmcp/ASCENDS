@@ -3,6 +3,7 @@ REM This file launches ASCENDS GUI on Windows using cmd.exe only (no PowerShell 
 setlocal
 
 set "ROOT=%~dp0.."
+set "PYTHONUTF8=1"
 cd /d "%ROOT%"
 
 if not exist ".venv\Scripts\ascends.exe" (

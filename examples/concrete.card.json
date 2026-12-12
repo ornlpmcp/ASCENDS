@@ -1,0 +1,74 @@
+{
+  "kind": "regression",
+  "order": 2,
+  "featured": true,
+  "title": "Concrete compressive strength",
+  "domain": "Civil",
+  "task": "r",
+  "target": "Strength",
+  "question": "How do mix proportions and curing age set the strength of concrete?",
+  "summary": "1,030 laboratory tests of concrete mixes: seven ingredients, the age at test, and the measured compressive strength.",
+  "learn": "Strength rises steeply then levels off with age: a curve a straight line cannot follow. Compare linear and tree models, then try a water/cement ratio column.",
+  "source": {
+    "name": "UCI Machine Learning Repository: Concrete Compressive Strength (I-Cheng Yeh)",
+    "citation": "I-Cheng Yeh, \"Modeling of strength of high performance concrete using artificial neural networks\", Cement and Concrete Research 28(12), 1797–1808 (1998). Dataset: https://doi.org/10.24432/C5PK67",
+    "url": "https://archive.ics.uci.edu/dataset/165/concrete+compressive+strength"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "columns": [
+    {
+      "name": "Cement",
+      "unit": "kg/m³",
+      "meaning": "Cement in one cubic metre of mix"
+    },
+    {
+      "name": "Slag",
+      "unit": "kg/m³",
+      "meaning": "Blast-furnace slag"
+    },
+    {
+      "name": "FlyAsh",
+      "unit": "kg/m³",
+      "meaning": "Fly ash"
+    },
+    {
+      "name": "Water",
+      "unit": "kg/m³",
+      "meaning": "Water"
+    },
+    {
+      "name": "Superplasticizer",
+      "unit": "kg/m³",
+      "meaning": "Superplasticizer"
+    },
+    {
+      "name": "CoarseAggregate",
+      "unit": "kg/m³",
+      "meaning": "Coarse aggregate"
+    },
+    {
+      "name": "FineAggregate",
+      "unit": "kg/m³",
+      "meaning": "Fine aggregate"
+    },
+    {
+      "name": "Age",
+      "unit": "days",
+      "meaning": "Age at test (1–365)"
+    },
+    {
+      "name": "Strength",
+      "unit": "MPa",
+      "meaning": "Compressive strength (target)"
+    }
+  ],
+  "lessons": [
+    "Many mixes were tested at several ages, so the same mix can sit in both train and test rows. The test score is then a little optimistic for a brand-new mix.",
+    "Engineers reason with the water/cement ratio. Add it as a column and see whether a linear model improves."
+  ],
+  "cautions": [],
+  "file": "concrete.csv"
+}

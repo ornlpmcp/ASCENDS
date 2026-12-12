@@ -107,3 +107,18 @@ def test_cli_classification_correlation_accepts_string_target_with_missing_value
     scores = json.loads(result.output)
     assert {row["metric"] for row in scores} == {"pearson", "spearman", "dcor"}
     assert all(np.isfinite(row["score"]) for row in scores)
+
+
+def test_gui_and_cli_correlation_scores_match() -> None:
+    """GUI and CLI share one implementation, so scores are identical."""
+    from pathlib import Path
+
+    from ascends.gui_correlation_routes import _compute_correlations
+
+    df = pd.read_csv(Path(__file__).resolve().parent.parent / "examples" / "BostonHousing.csv")
+    inputs = [c for c in df.columns if c != "medv"]
+    metrics = ["pearson", "spearman", "mi", "dcor"]
+    gui = _compute_correlations(df, "medv", inputs, metrics, "r")
+    cli = run_correlation(df, "medv", "r", metrics)
+    for metric in metrics:
+        assert dict(zip(gui[metric]["feature"], gui[metric]["score"])) == cli[metric]

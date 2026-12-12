@@ -1,120 +1,159 @@
 {% extends "base.html" %}
-{% block title %}ASCENDS — Predict{% endblock %}
+{% block title %}ASCENDS — Plan next{% endblock %}
 {% block content %}
-<section class="panel">
-  <h2>Predict</h2>
+<div class="step-page">
+{% set page_step, page_title, page_accent = 4, "Plan next", True %}
+{% set page_question = "Which conditions should you test next? Score candidates with a saved model before you spend time and material on them." %}
+{% include "_page_head.html" %}
+<section class="panel" id="plan-outcome">
 
-  <!-- Top: choose saved model + upload CSV -->
-  <div class="card">
-    <div class="card-title">Model &amp; Input Data</div>
+  <div class="card step-card">
+    <div class="card-title">Model &amp; candidate conditions</div>
     <div class="card-body">
-      <form action="/predict/run" method="post" enctype="multipart/form-data" class="toolbar inline" data-loading="true" data-loading-msg="Running predictions… (~10s for small datasets)">
-        <label for="run_name"><strong>Saved Model:</strong></label>
-        <select id="run_name" name="run_name" class="select select-wide">
-          <option value="">(choose a run)</option>
-          {% for r in saved_runs or [] %}
-            {# Normalize run name across dict/object/string #}
-            {% if r is mapping %}
-              {% set run_name = r['name'] %}
-            {% else %}
-              {% set run_name = (r.name if (r is defined and r is not string and (r.name is defined)) else r) %}
-            {% endif %}
-            {% set sel = 'selected' if selected_run and selected_run == run_name else '' %}
-            <option value="{{ run_name }}" {{ sel }}>{{ run_name }}</option>
-          {% endfor %}
-        </select>
-
-        <label for="csvfile"><strong>Input CSV:</strong></label>
-        <input id="csvfile" type="file" name="csvfile" accept=".csv">
-
-        <button class="btn btn-sm btn-primary" type="submit">Run Predict</button>
+      <p class="field-help">Upload a CSV of conditions you have <strong>not</strong> tested yet, with the same input columns the model was trained on. ASCENDS predicts each row, says how sure it is, and suggests which to test first.</p>
+      <form action="/predict/run" method="post" enctype="multipart/form-data" class="plan-form" data-loading="true" data-loading-msg="Scoring candidates…">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+        <div class="field">
+          <label for="run_name">Saved model</label>
+          <select id="run_name" name="run_name" class="select select-wide">
+            <option value="">(choose a run)</option>
+            {% for r in saved_runs or [] %}
+              {% set run_name = r['name'] if r is mapping else r %}
+              <option value="{{ run_name }}" {{ 'selected' if selected_run == run_name else '' }}>{{ run_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="csvfile">Candidate CSV</label>
+          <input id="csvfile" type="file" name="csvfile" accept=".csv">
+        </div>
+        <fieldset class="field">
+          <legend>Goal (regression)</legend>
+          <label class="inline-choice"><input type="radio" name="goal" value="max" {{ 'checked' if goal != 'min' else '' }}> Higher is better</label>
+          <label class="inline-choice"><input type="radio" name="goal" value="min" {{ 'checked' if goal == 'min' else '' }}> Lower is better</label>
+        </fieldset>
+        <button class="btn btn-primary" type="submit">Score candidates</button>
+      </form>
+      {% if gen_inputs %}
+        <details class="plan-generate mt-2" {{ 'open' if gen_method else '' }}>
+          <summary>No candidate file? Generate candidates inside ranges you choose</summary>
+          <form action="/predict/generate" method="post" data-loading="true" data-loading-msg="Generating and scoring candidates…">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+            <input type="hidden" name="run_name" value="{{ selected_run }}">
+            <input type="hidden" name="goal" value="{{ goal or 'max' }}">
+            <p class="field-help">Each range starts at what <code>{{ selected_run }}</code> was trained on. Narrow a range to what you can actually make; set low = high to hold an input fixed. Going outside the training range makes the model guess.</p>
+            <div class="gen-grid">
+              {% for item in gen_inputs %}
+                <div class="gen-row">
+                  <span class="gen-name">{{ item.name }}{% if item.integer %} <small>(whole numbers)</small>{% endif %}</span>
+                  <input type="number" step="any" name="low__{{ item.name }}" value="{{ '%g'|format(item.low) }}" aria-label="{{ item.name }} low">
+                  <input type="number" step="any" name="high__{{ item.name }}" value="{{ '%g'|format(item.high) }}" aria-label="{{ item.name }} high">
+                </div>
+              {% endfor %}
+            </div>
+            <div class="toolbar mt-2">
+              <label>Method
+                <select name="method" class="select">
+                  <option value="lhs" {{ 'selected' if gen_method != 'grid' }}>Latin hypercube (spread evenly)</option>
+                  <option value="grid" {{ 'selected' if gen_method == 'grid' }}>Grid (every combination)</option>
+                </select>
+              </label>
+              <label>Rows <input type="number" name="n" min="1" max="{{ gen_max }}" value="{{ gen_n or 200 }}"></label>
+              <button class="btn btn-primary" type="submit">Generate and score</button>
+            </div>
+          </form>
+        </details>
+      {% elif gen_unavailable %}
+        <p class="field-help mt-2">{{ gen_unavailable }}</p>
+      {% endif %}
+      <form action="/predict/demo" method="post" class="plan-demo" data-loading="true" data-loading-msg="Training the fatigue model and scoring 50 steels…">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
+        <span class="field-help">New here? Score 50 untested steels with a fatigue-strength model.</span>
+        <button class="btn btn-sm btn-ghost" type="submit">Try the fatigue example</button>
       </form>
 
       {% if predict_errors %}
         <div class="notice notice-error">
-          <strong>Errors:</strong>
-          <ul class="list">
-            {% for e in predict_errors %}<li>{{ e }}</li>{% endfor %}
-          </ul>
+          <ul class="list">{% for e in predict_errors %}<li>{{ e }}</li>{% endfor %}</ul>
           {% if error_recovery_url %}
             <div class="mt-2"><a class="btn btn-sm btn-ghost" href="{{ error_recovery_url }}">{{ error_recovery_label }}</a></div>
           {% endif %}
         </div>
       {% endif %}
-      {% if notices %}
-        {% for item in notices %}
-          <div class="notice notice-{{ item.level }}">{{ item.message }}</div>
-        {% endfor %}
-      {% endif %}
-
-      {% if upload_info %}
-        <div class="subcard mt-3">
-          <strong>Step P1:</strong> Received
-          <ul class="list mt-2">
-            <li>Run = <code>{{ selected_run }}</code></li>
-            <li>File = <code>{{ upload_info.filename }}</code> ({{ upload_info.bytes }} bytes)</li>
-          </ul>
-          <em>Round-trip OK. Next step will validate schema and run predictions.</em>
-        </div>
-      {% endif %}
+      {% for item in notices or [] %}
+        <div class="notice notice-{{ item.level }}">{{ item.message }}</div>
+      {% endfor %}
     </div>
   </div>
 
-  <!-- Results placeholder area (P2/P3 will fill this) -->
-  <div class="card mt-3">
-    <div class="card-title">Results</div>
+  {% if predict_preview_headers %}
+  <div class="card step-card mt-3">
+    <div class="card-title">Which to test next</div>
     <div class="card-body">
-      {% if rows_read is not none %}
-        <div class="stats-strip">
-          <span class="stat-chip">
-            <strong>Read:</strong> {{ rows_read }}
-          </span>
-          <span class="stat-chip">
-            <strong>Used:</strong> {{ rows_used }}
-          </span>
-          <span class="stat-chip">
-            <strong>Dropped:</strong> {{ rows_dropped }}
-          </span>
-          {% if download_csv_url %}
-            <a class="btn btn-sm push-right" href="{{ download_csv_url }}">Download CSV</a>
-          {% endif %}
-        </div>
+      {% if plan_demo %}
+        <p class="field-help">Worked example: a random forest trained on <code>fatigue.csv</code> (437 steels) scored <code>fatigue_inputs_sample50.csv</code>. Pick three rows, test them, add the results to your data, and retrain: that is one loop.</p>
       {% endif %}
-
-      <div class="table-wrap table-scroll-md">
-        {% if predict_preview_html %}
-          {% autoescape false %}{{ predict_preview_html }}{% endautoescape %}
-        {% elif predict_preview_headers and predict_preview_rows %}
-          <table class="table table-compact">
-            <thead>
-              <tr>
-                {% for h in predict_preview_headers %}
-                  <th>{{ h }}</th>
-                {% endfor %}
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in predict_preview_rows %}
-                <tr>
-                  {% for cell in row %}
-                    <td>{{ cell }}</td>
-                  {% endfor %}
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% else %}
-          <div class="placeholder-pad"><em>No results yet.</em></div>
-        {% endif %}
+      <div class="stats-strip">
+        <span class="stat-chip"><strong>Scored:</strong> {{ rows_used }}</span>
+        {% if rows_dropped %}<span class="stat-chip"><strong>Skipped (missing values):</strong> {{ rows_dropped }}</span>{% endif %}
+        {% if plan_has_ranges %}<span class="stat-chip {{ 'chip-warn' if plan_n_outside else '' }}"><strong>Outside training range:</strong> {{ plan_n_outside }}</span>{% endif %}
+        {% if download_csv_url %}<a class="btn btn-sm push-right" href="{{ download_csv_url }}">Download all rows (CSV)</a>{% endif %}
       </div>
 
-      {# download buttons shown in the stats strip above; keep Excel spot for future #}
-      {% if download_xlsx_url %}
-        <div class="toolbar mt-3">
-          <a class="btn btn-sm" href="{{ download_xlsx_url }}">Download Excel</a>
+      {% if plan_task == 'c' %}
+        {% if plan_proba_cols %}
+          <p class="field-help">Each class gets a probability. <strong>confidence</strong> is the highest one: rows near 1/{{ plan_proba_cols|length }} are the ones the model is least sure about, and testing them teaches it the most.</p>
+        {% else %}
+          <div class="notice notice-info">This classifier does not report probabilities, so only the predicted class is shown.</div>
+        {% endif %}
+      {% else %}
+        {% if plan_spread_method %}
+          <p class="field-help">Uncertainty (<code>{{ plan_pred_col }}_std</code>) is the {{ plan_spread_method }}: a rough ± on each prediction. Larger means the model is less sure.</p>
+        {% else %}
+          <div class="notice notice-info">{{ plan_no_spread_note }}</div>
+        {% endif %}
+        <div class="plan-picks">
+          {% for pick in plan_picks or [] %}
+            <div class="plan-pick plan-pick-{{ pick.kind }}">
+              <div class="plan-pick-title">{{ pick.title }}</div>
+              <p>{{ pick.guide }}</p>
+              <p class="plan-pick-rows">Rows {% for r in pick.rows %}<strong>{{ r }}</strong>{{ ', ' if not loop.last }}{% endfor %}</p>
+            </div>
+          {% endfor %}
         </div>
       {% endif %}
+
+      {% if plan_n_outside %}
+        <div class="notice notice-warning mt-2">{{ plan_n_outside }} row{{ 's' if plan_n_outside != 1 }} {{ 'have' if plan_n_outside != 1 else 'has' }} an input outside the training range (see <code>outside_training_range</code>). The model is guessing there: treat those predictions as a hunch, not a measurement.</div>
+      {% elif not plan_has_ranges %}
+        <p class="field-help">This saved model has no record of its training ranges, so out-of-range rows cannot be flagged. Save it again to enable the check.</p>
+      {% endif %}
+
+      {% if plan_chart %}
+        <figure class="plot-box mt-2 chart-only">
+          <div class="js-chart" data-chart="candidates" data-json='{{ plan_chart|tojson }}'></div>
+          <figcaption>Right: better predicted. Up: less certain. The balance picks sit toward the upper right{{ ' (left, for lower is better)' if goal == 'min' }}. Hover a point for its row.</figcaption>
+        </figure>
+      {% endif %}
+
+      <div class="table-wrap table-scroll-md mt-2">
+        <table class="table table-compact plan-table">
+          <thead><tr>{% for h in predict_preview_headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% set oor = predict_preview_headers.index('outside_training_range') if 'outside_training_range' in predict_preview_headers else -1 %}
+            {% for row in predict_preview_rows %}
+              <tr class="{{ 'row-warn' if oor >= 0 and row[oor] else '' }}">{% for cell in row %}<td>{{ '' if cell is none else cell }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="field-help">Showing {{ predict_preview_rows|length }} of {{ predict_preview_total }} rows{% if plan_sort_col %}, sorted by <code>{{ plan_sort_col }}</code>{% endif %}. The CSV has every row.</p>
     </div>
   </div>
+  {% endif %}
 </section>
+</div>
+<script src="{{ asset('vendor/plotly-basic-4.3.1.min.js') }}" defer></script>
+<script src="{{ asset('js/charts.js') }}" defer></script>
+<script src="{{ asset('js/plan-next.js') }}" defer></script>
 {% endblock %}

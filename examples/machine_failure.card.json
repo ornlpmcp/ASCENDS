@@ -1,0 +1,66 @@
+{
+  "kind": "failure",
+  "order": 5,
+  "featured": true,
+  "title": "Machine failure",
+  "domain": "Manufacturing",
+  "task": "c",
+  "target": "Failure",
+  "question": "Can sensor readings flag the rare machine failures?",
+  "summary": "10,000 milling-process records; 339 (3.4%) end in a failure.",
+  "learn": "Always answering 'ok' is already 96.6% accurate, so accuracy says almost nothing. Watch F1 and the confusion matrix for the failure class.",
+  "source": {
+    "name": "UCI Machine Learning Repository: AI4I 2020 Predictive Maintenance Dataset",
+    "citation": "S. Matzka, \"Explainable Artificial Intelligence for Predictive Maintenance Applications\", Third International Conference on Artificial Intelligence for Industries (AI4I), 2020. Dataset: https://doi.org/10.24432/C5HS5C",
+    "url": "https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "columns": [
+    {
+      "name": "Type",
+      "unit": "L/M/H",
+      "meaning": "Product quality variant (low, medium, high)"
+    },
+    {
+      "name": "AirTemp",
+      "unit": "K",
+      "meaning": "Air temperature"
+    },
+    {
+      "name": "ProcessTemp",
+      "unit": "K",
+      "meaning": "Process temperature"
+    },
+    {
+      "name": "Speed",
+      "unit": "rpm",
+      "meaning": "Rotational speed"
+    },
+    {
+      "name": "Torque",
+      "unit": "N·m",
+      "meaning": "Torque"
+    },
+    {
+      "name": "ToolWear",
+      "unit": "min",
+      "meaning": "Tool wear time"
+    },
+    {
+      "name": "Failure",
+      "unit": "ok / failure",
+      "meaning": "Whether the machine failed (target)"
+    }
+  ],
+  "lessons": [
+    "The original file also has one column per failure mode (TWF, HDF, PWF, OSF, RNF). They were removed: they record the answer, so keeping them is leakage.",
+    "The data is synthetic, modelled on a real process. Physics-based features such as power (torque × speed) can help."
+  ],
+  "cautions": [
+    "Synthetic data: good for practice, not for conclusions about real machines."
+  ],
+  "file": "machine_failure.csv"
+}

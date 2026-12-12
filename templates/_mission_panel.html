@@ -1,0 +1,17 @@
+{# Mission checklist shown on every step page of a mission workspace. #}
+<aside class="mission-panel" data-mission="{{ mission.id }}" aria-label="Mission">
+  <details open>
+    <summary><span class="mission-kicker">Mission</span> {{ mission.title }}</summary>
+    <p class="mission-q">{{ mission.question }}</p>
+    <ol class="mission-steps">
+      {% for step in mission.steps %}
+        <li><label><input type="checkbox" data-step="{{ loop.index0 }}"> {{ step }}</label></li>
+      {% endfor %}
+    </ol>
+    <details class="mission-reveal">
+      <summary>What to look for (after you have tried it)</summary>
+      <p>{{ mission.look_for }}</p>
+    </details>
+    <p class="mission-foot"><a href="/missions">All missions</a>{% if mission.tutorial %} · Lab write-up: <code>tutorials/{{ mission.tutorial }}</code>{% endif %}</p>
+  </details>
+</aside>
