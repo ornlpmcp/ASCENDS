@@ -492,6 +492,24 @@ nav a:hover { color:var(--accent); }
   border-color: var(--color-error-border);
   color: var(--color-error-fg);
 }
+.metric-explain {
+  margin: var(--space-3) 0;
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font-size: var(--font-size-sm);
+}
+.metric-explain summary { cursor: pointer; padding: var(--space-2) var(--space-3); font-weight: 600; }
+.metric-explain dl { margin: 0; padding: 0 var(--space-3) var(--space-3); }
+.metric-explain-row { padding: var(--space-2) 0; border-top: 1px solid var(--color-gray-100); }
+.metric-explain dt { font-weight: 600; }
+.metric-explain dd { margin: var(--space-1) 0 0; line-height: 1.45; color: var(--color-gray-700); }
+.metric-explain-meta, .metric-explain-compare { display: block; color: var(--color-gray-600); }
+.metric-explain-compare { color: var(--color-gray-800); font-weight: 500; }
+.shap-direction { font-size: var(--font-size-sm); color: var(--color-gray-700); }
+.shap-direction-up::before { content: "▲ "; color: var(--color-success-fg); }
+.shap-direction-down::before { content: "▼ "; color: var(--color-error-fg); }
+.shap-direction-mixed::before { content: "◆ "; color: var(--color-warning-fg); }
 .placeholder-pad { padding: 10px; }
 .input, .select {
   padding: 6px 8px;

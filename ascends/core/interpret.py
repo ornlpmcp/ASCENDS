@@ -15,21 +15,192 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
+# One verdict scale for every screen (Train page, report, CLI)
+# ---------------------------------------------------------------------------
+
+# (upper bound, label, tone). The first band whose bound exceeds the score wins.
+# tone drives the badge colour: good / caution / poor.
+VERDICT_BANDS: Dict[str, List[tuple]] = {
+    "r2": [
+        (0.0, "Worse than baseline", "poor"),
+        (0.5, "Weak", "poor"),
+        (0.7, "Moderate", "caution"),
+        (0.9, "Good", "good"),
+        (0.99, "Very good", "good"),
+        (float("inf"), "Suspiciously perfect", "caution"),
+    ],
+    "accuracy": [
+        (0.6, "Weak", "poor"),
+        (0.8, "Moderate", "caution"),
+        (0.9, "Good", "good"),
+        (float("inf"), "Very good", "good"),
+    ],
+    "f1": [
+        (0.6, "Weak", "poor"),
+        (0.8, "Moderate", "caution"),
+        (0.9, "Good", "good"),
+        (float("inf"), "Very good", "good"),
+    ],
+    "roc_auc": [
+        (0.7, "Weak", "poor"),
+        (0.9, "Good", "good"),
+        (float("inf"), "Very good", "good"),
+    ],
+}
+
+_VERDICT_NOTES = {
+    "Worse than baseline": "The model does worse than always predicting the average. Review inputs and data quality.",
+    "Weak": "Important inputs may be missing, or the data is too noisy for this model.",
+    "Moderate": "Useful for spotting trends; not yet precise enough to replace an experiment.",
+    "Good": "A useful model. Check the errors against the tolerance your application needs.",
+    "Very good": "Strong agreement on unseen rows. Still confirm with a new experiment before relying on it.",
+    "Suspiciously perfect": "Check that no input secretly contains the answer (data leakage).",
+}
+
+
+def metric_verdict(metric: str, value: Optional[float]) -> Optional[Dict[str, str]]:
+    """Verdict for one score-like metric, or None for scale-dependent ones (MAE, RMSE)."""
+    bands = VERDICT_BANDS.get(str(metric).lower())
+    if bands is None or value is None:
+        return None
+    for bound, label, tone in bands:
+        if float(value) < bound:
+            return {"label": label, "tone": tone}
+    return None
+
+
+def overall_verdict(task: str, test_metrics: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """Headline verdict for a run: R² for regression, the weaker of accuracy and F1 for classification."""
+    metrics = _lower_keys(test_metrics)
+    if canonicalize_task(task) == "regression":
+        verdict = metric_verdict("r2", metrics.get("r2"))
+    else:
+        scores = [metrics[k] for k in ("accuracy", "f1") if metrics.get(k) is not None]
+        verdict = metric_verdict("accuracy", min(scores)) if scores else None
+    if verdict:
+        verdict = {**verdict, "note": _VERDICT_NOTES.get(verdict["label"], "")}
+    return verdict
+
+
+# What each metric means, its unit, and which direction is better.
+METRIC_GUIDE: Dict[str, Dict[str, str]] = {
+    "r2": {
+        "name": "R²",
+        "meaning": "Share of the target's variation the model explains. 1 is perfect; 0 is no better than predicting the average.",
+        "unit": "no unit",
+        "better": "higher",
+    },
+    "mae": {
+        "name": "MAE",
+        "meaning": "Average size of a prediction error.",
+        "unit": "target units",
+        "better": "lower",
+    },
+    "rmse": {
+        "name": "RMSE",
+        "meaning": "Like MAE but large errors count extra. RMSE much larger than MAE means a few big misses.",
+        "unit": "target units",
+        "better": "lower",
+    },
+    "accuracy": {
+        "name": "Accuracy",
+        "meaning": "Fraction of test rows given the right class.",
+        "unit": "fraction",
+        "better": "higher",
+    },
+    "precision": {
+        "name": "Precision",
+        "meaning": "When the model names a class, how often it is right (weighted over classes).",
+        "unit": "fraction",
+        "better": "higher",
+    },
+    "recall": {
+        "name": "Recall",
+        "meaning": "Of the rows that really belong to a class, how many the model finds (weighted over classes).",
+        "unit": "fraction",
+        "better": "higher",
+    },
+    "f1": {
+        "name": "F1",
+        "meaning": "Balance of precision and recall. Drops when a class is often missed, even if accuracy looks fine.",
+        "unit": "fraction",
+        "better": "higher",
+    },
+    "roc_auc": {
+        "name": "ROC-AUC",
+        "meaning": "How well predicted probabilities rank the two classes. 0.5 is a coin flip; 1 is perfect.",
+        "unit": "no unit",
+        "better": "higher",
+    },
+}
+
+
+def explain_metric(
+    metric: str,
+    value: Optional[float],
+    baseline: Optional[float] = None,
+    target_name: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Plain-language explanation of one test metric, compared with the baseline."""
+    key = str(metric).lower()
+    guide = METRIC_GUIDE.get(key)
+    if guide is None or value is None:
+        return None
+    unit = guide["unit"]
+    if unit == "target units" and target_name:
+        unit = f"same unit as {target_name}"
+    comparison = ""
+    if baseline is not None:
+        value_f, base_f = float(value), float(baseline)
+        if guide["better"] == "lower":
+            if base_f > 0:
+                change = (base_f - value_f) / base_f
+                comparison = (
+                    f"{change:.0%} lower than the baseline ({base_f:.4g})."
+                    if change >= 0
+                    else f"{-change:.0%} higher than the baseline ({base_f:.4g}) — worse."
+                )
+        else:
+            diff = value_f - base_f
+            if abs(diff) < 1e-9:
+                comparison = f"Same as the baseline ({base_f:.4g})."
+            else:
+                comparison = f"{'+' if diff > 0 else ''}{diff:.3g} vs. the baseline ({base_f:.4g})."
+    return {
+        "key": key,
+        "name": guide["name"],
+        "meaning": guide["meaning"],
+        "unit": unit,
+        "better": guide["better"],
+        "comparison": comparison,
+        "verdict": metric_verdict(key, value),
+    }
+
+
+def explain_metrics(
+    test_metrics: Dict[str, Any],
+    baseline_metrics: Optional[Dict[str, Any]] = None,
+    target_name: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Explanations for every known test metric, in display order."""
+    test = _lower_keys(test_metrics)
+    base = _lower_keys(baseline_metrics)
+    out = []
+    for key in METRIC_GUIDE:
+        if key in test:
+            item = explain_metric(key, test[key], base.get(key), target_name)
+            if item:
+                out.append(item)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Regression
 # ---------------------------------------------------------------------------
 
 def _interpret_r2(r2: float) -> str:
-    if r2 < 0:
-        return "R² is negative — the model performs worse than simply predicting the mean. Review your features and data quality."
-    if r2 < 0.5:
-        return f"R²={r2:.3f}: Low explanatory power. Important features may be missing or the relationship may be non-linear."
-    if r2 < 0.7:
-        return f"R²={r2:.3f}: Moderate fit. Acceptable for noisy real-world data, but there is room to improve."
-    if r2 < 0.9:
-        return f"R²={r2:.3f}: Good fit."
-    if r2 < 0.99:
-        return f"R²={r2:.3f}: Very good fit."
-    return f"R²={r2:.3f}: Near-perfect fit. Verify there is no data leakage (e.g. a feature that encodes the target)."
+    verdict = metric_verdict("r2", r2) or {"label": ""}
+    return f"R²={r2:.3f}: {verdict['label']}. {_VERDICT_NOTES.get(verdict['label'], '')}".strip()
 
 
 def _interpret_mae_relative(mae: float, target_range: float) -> Optional[str]:
@@ -133,29 +304,20 @@ def interpret_regression(
 # ---------------------------------------------------------------------------
 
 def _interpret_accuracy(acc: float) -> str:
-    if acc < 0.6:
-        return f"Accuracy={acc:.1%}: Low. Check class balance and whether the right features are selected."
-    if acc < 0.8:
-        return f"Accuracy={acc:.1%}: Moderate."
-    if acc < 0.9:
-        return f"Accuracy={acc:.1%}: Good."
-    return f"Accuracy={acc:.1%}: Very good."
+    label = (metric_verdict("accuracy", acc) or {"label": ""})["label"]
+    extra = " Check class balance and whether the right inputs are selected." if label == "Weak" else ""
+    return f"Accuracy={acc:.1%}: {label}.{extra}"
 
 
 def _interpret_f1(f1: float) -> str:
-    if f1 < 0.6:
-        return f"F1 (weighted)={f1:.3f}: Poor balance between precision and recall."
-    if f1 < 0.8:
-        return f"F1 (weighted)={f1:.3f}: Moderate."
-    return f"F1 (weighted)={f1:.3f}: Good."
+    label = (metric_verdict("f1", f1) or {"label": ""})["label"]
+    extra = " Some class is often missed or over-predicted." if label == "Weak" else ""
+    return f"F1 (weighted)={f1:.3f}: {label}.{extra}"
 
 
 def _interpret_roc_auc(auc: float) -> str:
-    if auc < 0.7:
-        return f"ROC-AUC={auc:.3f}: Poor class discrimination."
-    if auc < 0.9:
-        return f"ROC-AUC={auc:.3f}: Good discrimination between classes."
-    return f"ROC-AUC={auc:.3f}: Excellent discrimination."
+    label = (metric_verdict("roc_auc", auc) or {"label": ""})["label"]
+    return f"ROC-AUC={auc:.3f}: {label} separation between the two classes."
 
 
 def _interpret_overfit_classification(
@@ -280,6 +442,7 @@ _GOOD_PHRASES = (
     "excellent",
     "good fit",
     "good discrimination",
+    "good separation",
     ": good",
 )
 _WARN_PHRASES = (
@@ -291,6 +454,8 @@ _WARN_PHRASES = (
     "low explanatory",
     "relatively large errors",
     ": low",
+    ": weak",
+    "suspiciously perfect",
     "poor",
     "small training set",
     "relies heavily",

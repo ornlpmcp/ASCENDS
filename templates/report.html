@@ -47,6 +47,14 @@
       body { background: #fff; padding: 0; }
       .page { box-shadow: none; padding: 20px; }
     }
+    .verdict { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.85em; }
+    .verdict-good { background: #e8f5e9; color: #1b5e20; }
+    .verdict-caution { background: #fff8e1; color: #8d6e00; }
+    .verdict-poor { background: #fdecea; color: #b71c1c; }
+    .overall { margin: 10px 0 4px; }
+    .metric-guide { margin: 8px 0 0; padding: 0; list-style: none; font-size: 0.92em; color: #444; }
+    .metric-guide li { padding: 4px 0; border-top: 1px solid #eee; }
+    .metric-guide .cmp { color: #222; font-weight: 500; }
   </style>
 </head>
 <body>
@@ -91,6 +99,17 @@
   </div>
   {% endif %}
 
+  {% if verdict %}
+  <p class="overall"><strong>Overall:</strong> <span class="verdict verdict-{{ verdict.tone }}">{{ verdict.label }}</span> {{ verdict.note }}</p>
+  {% endif %}
+  {% if metric_explanations %}
+  <ul class="metric-guide">
+    {% for m in metric_explanations %}
+    <li><strong>{{ m.name }}</strong> ({{ m.unit }}, {{ m.better }} is better): {{ m.meaning }}{% if m.comparison %} <span class="cmp">Test: {{ m.comparison }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
   <!-- Insights -->
   {% if insights %}
   <h2>Interpretation</h2>
@@ -118,12 +137,13 @@
   {% if importance_rows %}
   <h2>Feature Importance (Top {{ importance_rows|length }})</h2>
   <table>
-    <thead><tr><th>Feature</th><th>Score</th></tr></thead>
+    <thead><tr><th>Feature</th><th>Score</th><th>Effect of a higher value</th></tr></thead>
     <tbody>
       {% for row in importance_rows %}
       <tr>
-        <td>{{ row[0] }}</td>
-        <td>{{ "%.4f"|format(row[1]|float) }}</td>
+        <td>{{ row.feature }}</td>
+        <td>{{ "%.3g"|format(row.importance) }}</td>
+        <td>{{ row.direction_text or "—" }}</td>
       </tr>
       {% endfor %}
     </tbody>

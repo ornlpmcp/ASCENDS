@@ -106,11 +106,11 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ### 2A. One interpretation
 
-- [ ] **P2-01 Single interpretation source** — Merge `ascends/gui_interpretation.py` and `ascends/core/interpret.py`. Today the Train screen calls R² ≥ 0.8 "Strong" while the report calls 0.7–0.9 "Good".
+- [x] **P2-01 Single interpretation source** — Merge `ascends/gui_interpretation.py` and `ascends/core/interpret.py`. Today the Train screen calls R² ≥ 0.8 "Strong" while the report calls 0.7–0.9 "Good".
   - Done when: one module and one set of thresholds; Train screen, report, and CLI print the same verdict for the same run.
-- [ ] **P2-02 Plain-language metric explanations** — Each metric shows what it means, its unit, and how it compares with the baseline (P1-11).
-- [ ] **P2-03 SHAP direction, not just size** — Explain "higher X pushes the prediction up/down", not only a 6-digit importance number.
-- [ ] **P2-04 SHAP multi-class fix** — Average absolute SHAP values across classes for multi-class classification (`explain.py:save_default_shap_plot`). *(carried over from v0.4.x)*
+- [x] **P2-02 Plain-language metric explanations** — Each metric shows what it means, its unit, and how it compares with the baseline (P1-11).
+- [x] **P2-03 SHAP direction, not just size** — Explain "higher X pushes the prediction up/down", not only a 6-digit importance number.
+- [x] **P2-04 SHAP multi-class fix** — Average absolute SHAP values across classes for multi-class classification (`explain.py:save_default_shap_plot`). *(carried over from v0.4.x)*
 
 ### 2B. Visuals that teach
 

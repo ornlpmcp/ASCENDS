@@ -35,6 +35,19 @@ def _mean_abs_shap_per_feature(shap_values: Any, n_features: int) -> np.ndarray:
     raise ValueError(f"Unsupported SHAP value shape: {arr.shape}")
 
 
+def _per_class_shap(shap_values: Any, n_features: int) -> Optional[list]:
+    """Split SHAP output into one (n_samples, n_features) matrix per class, if multi-output."""
+    if isinstance(shap_values, list):
+        return [np.asarray(v) for v in shap_values]
+    arr = np.asarray(shap_values)
+    if arr.ndim == 3:
+        if arr.shape[1] == n_features:
+            return [arr[:, :, k] for k in range(arr.shape[2])]
+        if arr.shape[2] == n_features:
+            return [arr[k] for k in range(arr.shape[0])]
+    return None
+
+
 def _shap_values_for_beeswarm(shap_values: Any, n_features: int) -> np.ndarray:
     """Return a 2-D SHAP matrix that summary_plot can render as a beeswarm."""
     if isinstance(shap_values, list):
@@ -61,6 +74,116 @@ def _shap_values_for_beeswarm(shap_values: Any, n_features: int) -> np.ndarray:
     raise ValueError(f"Unsupported SHAP value shape for beeswarm: {arr.shape}")
 
 
+DIRECTION_MIN_SHARE = 0.02
+
+
+def _prediction_function(model: Any, task: str):
+    """Return (f, what) where f maps X to a number per row and what names it.
+
+    Regression explains the predicted value; binary classification explains
+    the probability of the second class. Multi-class has no single direction.
+    """
+    if task == "regression":
+        return model.predict, "the prediction"
+    classes = list(getattr(model, "classes_", []))
+    if len(classes) == 2 and hasattr(model, "predict_proba"):
+        return (lambda X: model.predict_proba(X)[:, 1]), f"the chance of '{classes[1]}'"
+    return None, ""
+
+
+def feature_directions(
+    model: Any, X: pd.DataFrame, task: str = "regression", target_name: Optional[str] = None
+) -> Dict[str, Dict[str, Any]]:
+    """How the prediction moves when one input goes from low to high.
+
+    For each input, every sampled row is evaluated with that input set to its
+    10th, 50th and 90th percentile while the other inputs keep their real
+    values (an averaged ICE curve). Works for every model type. Returns
+    ``{feature: {"direction": "up"|"down"|"mixed"|"flat", "effect": float, "text": str}}``.
+    """
+    task = canonicalize_task(task)
+    f, what = _prediction_function(model, task)
+    if f is None or X is None or len(X) == 0:
+        return {}
+    try:
+        spread = float(np.std(f(X)))
+    except Exception:
+        return {}
+    threshold = max(spread * DIRECTION_MIN_SHARE, 1e-12)
+    unit = f" {target_name}" if task == "regression" and target_name else ""
+    out: Dict[str, Dict[str, Any]] = {}
+    for column in X.columns:
+        values = pd.to_numeric(X[column], errors="coerce").dropna()
+        if values.nunique() < 2:
+            continue
+        lo, mid, hi = values.quantile([0.1, 0.5, 0.9]).to_numpy()
+        if lo == hi:
+            lo, hi = float(values.min()), float(values.max())
+            mid = (lo + hi) / 2
+        means = []
+        for v in (lo, mid, hi):
+            Xv = X.copy()
+            Xv[column] = v
+            try:
+                means.append(float(np.mean(f(Xv))))
+            except Exception:
+                means = []
+                break
+        if len(means) != 3:
+            continue
+        first, second = means[1] - means[0], means[2] - means[1]
+        effect = means[2] - means[0]
+        if abs(first) > threshold and abs(second) > threshold and np.sign(first) != np.sign(second):
+            direction = "mixed"
+            text = f"Not one-way: {what} {'rises then falls' if first > 0 else 'falls then rises'} as {column} increases."
+        elif abs(effect) <= threshold:
+            direction = "flat"
+            text = f"Changing {column} alone barely moves {what}."
+        else:
+            direction = "up" if effect > 0 else "down"
+            amount = f"{abs(effect):.3g}{unit}" if task == "regression" else f"{abs(effect):.0%}"
+            text = (
+                f"Higher {column} pushes {what} {direction} "
+                f"(about {amount} from its 10th to 90th percentile)."
+            )
+        out[str(column)] = {"direction": direction, "effect": float(effect), "text": text}
+    return out
+
+
+def add_directions(
+    importance_df: pd.DataFrame,
+    model: Any,
+    X: pd.DataFrame,
+    task: str,
+    target_name: Optional[str] = None,
+) -> pd.DataFrame:
+    """Add ``direction`` and ``direction_text`` columns to an importance table."""
+    directions = feature_directions(model, X, task, target_name)
+    df = importance_df.copy()
+    df["direction"] = [directions.get(str(f), {}).get("direction", "") for f in df["feature"]]
+    df["direction_text"] = [directions.get(str(f), {}).get("text", "") for f in df["feature"]]
+    return df
+
+
+def importance_table_rows(importance_df: Optional[pd.DataFrame], top_n: int = 10) -> list:
+    """Rows for the GUI and report tables, tolerating older CSVs without directions."""
+    if importance_df is None or importance_df.empty:
+        return []
+    score_col = "importance" if "importance" in importance_df.columns else importance_df.columns[1]
+    rows = []
+    for _, row in importance_df.head(top_n).iterrows():
+        text = row.get("direction_text")
+        rows.append(
+            {
+                "feature": row["feature"] if "feature" in row else row.iloc[0],
+                "importance": float(row[score_col]),
+                "direction": row.get("direction") if isinstance(row.get("direction"), str) else "",
+                "direction_text": text if isinstance(text, str) else "",
+            }
+        )
+    return rows
+
+
 def explain_model(
     model: Any,
     X: pd.DataFrame,
@@ -68,6 +191,7 @@ def explain_model(
     task: str = "regression",
     max_samples: int = 500,
     random_state: int = 42,
+    target_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Generate feature importances using SHAP (tree models) or permutation fallback."""
     task = canonicalize_task(task)
@@ -96,7 +220,7 @@ def explain_model(
             method = "shap"
             return {
                 "method": method,
-                "importance_df": imp_df,
+                "importance_df": add_directions(imp_df, model, Xs, task, target_name),
                 "n_samples": int(len(Xs)),
                 "warning": warning,
             }
@@ -127,7 +251,7 @@ def explain_model(
 
     return {
         "method": method,
-        "importance_df": imp_df,
+        "importance_df": add_directions(imp_df, model, Xs, task, target_name),
         "n_samples": int(len(Xs)),
         "warning": warning,
     }
@@ -199,6 +323,25 @@ def save_default_shap_plot(
     explainer = shap.TreeExplainer(model)
     shap_vals = explainer.shap_values(Xs)
 
+    per_class = _per_class_shap(shap_vals, Xs.shape[1])
+    if per_class is not None and len(per_class) > 2:
+        # Multi-class: a beeswarm can show only one class, so show the mean
+        # |SHAP| of every feature, stacked by class.
+        plt.figure(figsize=(14.0, 8.2), dpi=220)
+        shap.summary_plot(
+            per_class,
+            Xs,
+            plot_type="bar",
+            class_names=[str(c) for c in getattr(model, "classes_", range(len(per_class)))],
+            show=False,
+            max_display=max(1, int(max_display)),
+            rng=np.random.default_rng(random_state),
+        )
+        plt.tight_layout()
+        plt.savefig(out_path, bbox_inches="tight")
+        plt.close("all")
+        return out_path
+
     plot_vals = _shap_values_for_beeswarm(shap_vals, Xs.shape[1])
 
     plt.figure(figsize=(14.0, 8.2), dpi=220)
@@ -208,6 +351,7 @@ def save_default_shap_plot(
         plot_type="dot",
         show=False,
         max_display=max(1, int(max_display)),
+        rng=np.random.default_rng(random_state),
         color_bar=True,
     )
     plt.tight_layout()

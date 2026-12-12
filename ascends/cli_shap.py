@@ -85,7 +85,10 @@ def shap(
     model = obj["model"] if isinstance(obj, dict) and "model" in obj else obj
 
     try:
-        expl = core_explain(model=model, X=X, y=y, task=task, max_samples=max_samples, random_state=42)
+        expl = core_explain(
+            model=model, X=X, y=y, task=task, max_samples=max_samples, random_state=42,
+            target_name=target,
+        )
     except Exception as e:
         typer.secho(f"SHAP/explain failed: {e}", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=1)
@@ -116,6 +119,9 @@ def shap(
     if expl.get("warning"):
         typer.secho(f"Warning: {expl['warning']}", fg=typer.colors.YELLOW)
     typer.echo(f"SHAP/explain complete ({expl['method']}).")
+    for row in imp_df.head(5).to_dict("records"):
+        if row.get("direction_text"):
+            typer.echo(f"  {row['feature']}: {row['direction_text']}")
     typer.echo(f"- CSV:   {csv_out}")
     typer.echo(f"- Plot:  {png_out}")
     typer.echo(f"- Report:{report_out}")

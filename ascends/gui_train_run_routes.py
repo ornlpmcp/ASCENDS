@@ -38,6 +38,7 @@ from ascends.core.evaluation import (
     resolve_seed,
 )
 from ascends.utils.validation import task_code
+from ascends.core.interpret import explain_metrics
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
     format_cv_summary,
@@ -323,6 +324,9 @@ def create_train_run_router(
             ctx["metric_help"] = {
                 metric: get_metric_help(metric) for metric in ctx["metrics_test"]
             }
+            ctx["metric_explanations"] = explain_metrics(
+                ctx["metrics_test"], ctx["metrics_baseline"], target
+            )
             ctx["plot_guidance"] = get_plot_guidance("regression")
             try:
                 ctx["parity_img_url"] = _save_parity_plot(
@@ -371,6 +375,9 @@ def create_train_run_router(
             ctx["metric_help"] = {
                 metric: get_metric_help(metric) for metric in ctx["metrics_test"]
             }
+            ctx["metric_explanations"] = explain_metrics(
+                ctx["metrics_test"], ctx["metrics_baseline"], target
+            )
             ctx["plot_guidance"] = get_plot_guidance("classification")
             try:
                 labels = sorted(pd.Series(y).dropna().unique().tolist())

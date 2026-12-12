@@ -6,6 +6,7 @@ from typing import Optional
 import typer
 
 from ascends.cli_app import app
+from ascends.core.interpret import overall_verdict
 from ascends.core.models import is_legacy_model
 
 
@@ -127,6 +128,9 @@ def train(
                     )
             elif result.get("cv_reason"):
                 print(result["cv_reason"])
+            verdict = overall_verdict(result.get("task") or task, te)
+            if verdict:
+                print(f"Verdict: {verdict['label']}. {verdict['note']}")
             print(f"Seed: {result.get('random_state')}")
         except Exception:
             # Keep CLI resilient; don't fail printing

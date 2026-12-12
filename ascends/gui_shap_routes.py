@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from ascends.core.data import prepare_numeric_features
 from ascends.core.explain import (
     explain_model as core_explain,
+    importance_table_rows,
     save_default_shap_plot,
     save_importance_plot,
 )
@@ -83,8 +84,7 @@ def _add_shap_table(ctx: dict[str, Any], ws_dir: Path) -> None:
     if not shap_csv.exists():
         return
     try:
-        df_shap = pd.read_csv(shap_csv).head(10)
-        ctx["shap_rows"] = df_shap.values.tolist()
+        ctx["shap_rows"] = importance_table_rows(pd.read_csv(shap_csv))
     except Exception as exc:
         logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
 
@@ -150,6 +150,7 @@ def create_shap_router(
                 task=task_name,
                 max_samples=max(50, int(max_samples)),
                 random_state=42,
+                target_name=str(target),
             )
         except Exception as e:
             ctx["train_error"] = f"SHAP failed: {e}"
@@ -210,7 +211,7 @@ def create_shap_router(
         ctx["shap_img_url"] = (
             f"/static/workspace/{ws_id}/train/{selected_png.name}?ts={int(time.time())}"
         )
-        ctx["shap_rows"] = imp_df.head(10).values.tolist()
+        ctx["shap_rows"] = importance_table_rows(imp_df)
         if expl.get("warning"):
             ctx["shap_warning"] = expl["warning"]
 

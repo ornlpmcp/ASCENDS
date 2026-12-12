@@ -27,6 +27,7 @@ from ascends.gui_saved_run_routes import create_saved_run_router
 from ascends.gui_train_select_routes import create_train_select_router
 from ascends.gui_train_run_routes import create_train_run_router
 from ascends.core.data import diagnose_dataset
+from ascends.core.explain import importance_table_rows
 from ascends.core.models import lineup_for_display
 from ascends.gui_workflow import build_workflow_steps, create_sample_workspace
 
@@ -305,8 +306,7 @@ async def train_page(request: Request, ws_id: Optional[str] = None) -> HTMLRespo
             ctx["shap_img_url"] = f"/static/workspace/{ws}/train/{legacy_png.name}?ts={int(time.time())}"
         if shap_csv.exists():
             try:
-                df_shap = pd.read_csv(shap_csv).head(10)
-                ctx["shap_rows"] = df_shap.values.tolist()
+                ctx["shap_rows"] = importance_table_rows(pd.read_csv(shap_csv))
             except Exception as exc:
                 logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
     # Always include saved runs for the bottom-right pane

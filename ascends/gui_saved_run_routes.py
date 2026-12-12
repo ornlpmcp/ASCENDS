@@ -16,7 +16,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from joblib import dump
 
-from ascends.core.interpret import insight_level, interpret_run
+from ascends.core.explain import importance_table_rows
+from ascends.core.interpret import explain_metrics, insight_level, interpret_run, overall_verdict
 from ascends.utils.validation import task_code
 from ascends.gui_interpretation import format_cv_summary, get_metric_help, get_plot_guidance
 
@@ -132,7 +133,7 @@ def _render_report_html(
     if shap_csv.exists():
         try:
             importance_df = pd.read_csv(shap_csv)
-            importance_rows = importance_df.head(15).values.tolist()
+            importance_rows = importance_table_rows(importance_df, top_n=15)
         except Exception as exc:
             logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
 
@@ -196,6 +197,8 @@ def _render_report_html(
         ),
         metric_keys=metric_keys,
         metric_help=metric_help,
+        verdict=overall_verdict(task, test_metrics),
+        metric_explanations=explain_metrics(test_metrics, baseline_metrics, target),
         cv_summary_text=cv_summary_text,
         n_train=n_train,
         n_test=n_test,

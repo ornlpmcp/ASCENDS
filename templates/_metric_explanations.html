@@ -1,0 +1,19 @@
+{# What each test metric means, its unit, and how it compares with the baseline. #}
+<details class="metric-explain">
+  <summary>What do these numbers mean?</summary>
+  <dl>
+    {% for m in metric_explanations %}
+      <div class="metric-explain-row">
+        <dt>
+          {{ m.name }}
+          {% if m.verdict %}<span class="metric-badge metric-badge-{{ {'good': 'strong', 'caution': 'caution', 'poor': 'weak'}[m.verdict.tone] }}">{{ m.verdict.label }}</span>{% endif %}
+        </dt>
+        <dd>
+          {{ m.meaning }}
+          <span class="metric-explain-meta">Unit: {{ m.unit }} · {{ m.better|capitalize }} is better.</span>
+          {% if m.comparison %}<span class="metric-explain-compare">{{ m.comparison }}</span>{% endif %}
+        </dd>
+      </div>
+    {% endfor %}
+  </dl>
+</details>

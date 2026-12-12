@@ -1,0 +1,64 @@
+"""One verdict scale, metric explanations, and SHAP direction (Phase 2A)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ascends.core.explain import (
+    feature_directions,
+    importance_table_rows,
+    save_default_shap_plot,
+)
+from ascends.core.interpret import explain_metrics, interpret_run, overall_verdict
+from ascends.core.models import make_model
+from ascends.gui_interpretation import interpret_regression_metrics
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+def test_train_page_report_and_cli_share_one_verdict() -> None:
+    for r2, label in [(-0.2, "Worse than baseline"), (0.45, "Weak"), (0.6, "Moderate"),
+                      (0.8, "Good"), (0.95, "Very good"), (0.995, "Suspiciously perfect")]:
+        assert overall_verdict("r", {"R2": r2})["label"] == label
+        assert interpret_regression_metrics({"R2": r2})["overall"]["label"] == label
+        insight = interpret_run("r", {"R2": 1.0}, {"R2": r2}, 400, 100)[0]
+        assert label in insight
+
+
+def test_metric_explanations_compare_with_baseline() -> None:
+    items = {m["key"]: m for m in explain_metrics(
+        {"R2": 0.88, "MAE": 2.0}, {"R2": -0.01, "MAE": 8.0}, "medv")}
+    assert items["mae"]["unit"] == "same unit as medv"
+    assert items["mae"]["comparison"].startswith("75% lower")
+    assert items["r2"]["verdict"]["label"] == "Good"
+    assert items["mae"]["verdict"] is None
+
+
+def test_feature_directions_follow_the_data() -> None:
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"up": rng.uniform(0, 1, 300), "down": rng.uniform(0, 1, 300),
+                      "noise": rng.uniform(0, 1, 300)})
+    y = 5 * X["up"] - 3 * X["down"] + rng.normal(0, 0.01, 300)
+    model = make_model("r", "linear").fit(X, y)
+    directions = feature_directions(model, X, "r", "y")
+    assert directions["up"]["direction"] == "up"
+    assert directions["down"]["direction"] == "down"
+    assert directions["noise"]["direction"] == "flat"
+    assert "Higher up pushes the prediction up" in directions["up"]["text"]
+
+
+def test_multiclass_shap_plot_uses_every_class(tmp_path) -> None:
+    df = pd.read_csv(EXAMPLES / "iris.csv")
+    X, y = df.drop(columns=["Name"]), df["Name"]
+    model = make_model("c", "rf").fit(X, y)
+    out = save_default_shap_plot(model, X, tmp_path / "shap.png", max_samples=60)
+    assert out.exists() and out.stat().st_size > 0
+
+
+def test_importance_rows_accept_old_csvs() -> None:
+    old = pd.DataFrame({"feature": ["a", "b"], "importance": [0.5, 0.1]})
+    rows = importance_table_rows(old)
+    assert rows[0] == {"feature": "a", "importance": 0.5, "direction": "", "direction_text": ""}

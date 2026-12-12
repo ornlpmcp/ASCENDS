@@ -197,7 +197,7 @@
                           <abbr title="{{ metric_help[k] if metric_help and metric_help.get(k) else '' }}">{{ k }}</abbr>={{ "%.4f"|format(v|float) }}
                           {# Scale-dependent metrics (MAE, RMSE) have no verdict on their own; the Baseline line gives them meaning. #}
                           {% if metric_interpretation and metric_interpretation.metrics.get(k) and metric_interpretation.metrics[k].label != 'N/A' %}
-                            <span class="metric-badge metric-badge-{{ metric_interpretation.metrics[k].label|lower }}">{{ metric_interpretation.metrics[k].label }}</span>
+                            <span class="metric-badge metric-badge-{{ metric_interpretation.metrics[k].tone }}">{{ metric_interpretation.metrics[k].label }}</span>
                           {% endif %}
                           {% if not loop.last %}, {% endif %}
                         {% endfor %}
@@ -217,6 +217,9 @@
                       <strong>Overall:</strong> {{ metric_interpretation.overall.label }}.
                       {{ metric_interpretation.overall.note }}
                     </div>
+                  {% endif %}
+                  {% if metric_explanations %}
+                    {% include "_metric_explanations.html" %}
                   {% endif %}
                   {% if cv_summary_text %}
                     <div class="notice notice-info">
@@ -305,13 +308,15 @@
                     <tr>
                       <th>Feature</th>
                       <th>Importance</th>
+                      <th>Effect of a higher value</th>
                     </tr>
                   </thead>
                   <tbody>
                   {% for row in shap_rows %}
                     <tr>
-                      <td>{{ row[0] }}</td>
-                      <td>{{ "%.6f"|format(row[1]) }}</td>
+                      <td>{{ row.feature }}</td>
+                      <td>{{ "%.3g"|format(row.importance) }}</td>
+                      <td class="shap-direction shap-direction-{{ row.direction or 'none' }}">{{ row.direction_text or '—' }}</td>
                     </tr>
                   {% endfor %}
                   </tbody>
