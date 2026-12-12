@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
 ### Added
 
 - Korean and Western Excel CSV files (cp949, cp1252, UTF-8 with BOM) load in the GUI and CLI; uploads are stored as UTF-8.
