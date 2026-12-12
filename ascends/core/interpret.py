@@ -110,19 +110,19 @@ METRIC_GUIDE: Dict[str, Dict[str, str]] = {
     },
     "precision": {
         "name": "Precision",
-        "meaning": "When the model names a class, how often it is right (weighted over classes).",
+        "meaning": "When the model names a class, how often it is right (averaged over classes, each counting equally).",
         "unit": "fraction",
         "better": "higher",
     },
     "recall": {
         "name": "Recall",
-        "meaning": "Of the rows that really belong to a class, how many the model finds (weighted over classes).",
+        "meaning": "Of the rows that really belong to a class, how many the model finds (averaged over classes, each counting equally).",
         "unit": "fraction",
         "better": "higher",
     },
     "f1": {
         "name": "F1",
-        "meaning": "Balance of precision and recall. Drops when a class is often missed, even if accuracy looks fine.",
+        "meaning": "Balance of precision and recall, averaged over classes with each class counting equally (macro F1). A rare class that is often missed pulls it down, even when accuracy looks fine.",
         "unit": "fraction",
         "better": "higher",
     },
@@ -312,7 +312,7 @@ def _interpret_accuracy(acc: float) -> str:
 def _interpret_f1(f1: float) -> str:
     label = (metric_verdict("f1", f1) or {"label": ""})["label"]
     extra = " Some class is often missed or over-predicted." if label == "Weak" else ""
-    return f"F1 (weighted)={f1:.3f}: {label}.{extra}"
+    return f"F1 (macro)={f1:.3f}: {label}.{extra}"
 
 
 def _interpret_roc_auc(auc: float) -> str:

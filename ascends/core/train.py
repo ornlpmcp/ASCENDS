@@ -159,28 +159,28 @@ def train_model(
             "accuracy": float(accuracy_score(y_train, y_pred_train)),
             "precision": float(
                 precision_score(
-                    y_train, y_pred_train, average="weighted", zero_division=0
+                    y_train, y_pred_train, average="macro", zero_division=0
                 )
             ),
             "recall": float(
-                recall_score(y_train, y_pred_train, average="weighted", zero_division=0)
+                recall_score(y_train, y_pred_train, average="macro", zero_division=0)
             ),
             "f1": float(
-                f1_score(y_train, y_pred_train, average="weighted", zero_division=0)
+                f1_score(y_train, y_pred_train, average="macro", zero_division=0)
             ),
         }
         test_metrics = {
             "accuracy": float(accuracy_score(y_test, y_pred_test)),
             "precision": float(
                 precision_score(
-                    y_test, y_pred_test, average="weighted", zero_division=0
+                    y_test, y_pred_test, average="macro", zero_division=0
                 )
             ),
             "recall": float(
-                recall_score(y_test, y_pred_test, average="weighted", zero_division=0)
+                recall_score(y_test, y_pred_test, average="macro", zero_division=0)
             ),
             "f1": float(
-                f1_score(y_test, y_pred_test, average="weighted", zero_division=0)
+                f1_score(y_test, y_pred_test, average="macro", zero_division=0)
             ),
         }
         try:
@@ -196,9 +196,9 @@ def train_model(
         y_base = baseline_predictions(y_train, len(y_test), task)
         result["baseline_metrics"] = {
             "accuracy": float(accuracy_score(y_test, y_base)),
-            "precision": float(precision_score(y_test, y_base, average="weighted", zero_division=0)),
-            "recall": float(recall_score(y_test, y_base, average="weighted", zero_division=0)),
-            "f1": float(f1_score(y_test, y_base, average="weighted", zero_division=0)),
+            "precision": float(precision_score(y_test, y_base, average="macro", zero_division=0)),
+            "recall": float(recall_score(y_test, y_base, average="macro", zero_division=0)),
+            "f1": float(f1_score(y_test, y_base, average="macro", zero_division=0)),
         }
     else:
         # === Metrics: write BOTH train and test, including RMSE ===

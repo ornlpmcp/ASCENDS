@@ -230,7 +230,7 @@ def explain_model(
     if ys is None:
         raise ValueError("Permutation fallback requires target values (y).")
 
-    scoring = "r2" if task == "regression" else "f1_weighted"
+    scoring = "r2" if task == "regression" else "f1_macro"
     try:
         perm = permutation_importance(
             model,

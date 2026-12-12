@@ -31,7 +31,7 @@ CV_UNAVAILABLE_FAILED = "CV unavailable: cross-validation failed for this datase
 
 _SCORING = {
     "regression": {"r2": "r2", "mae": "neg_mean_absolute_error"},
-    "classification": {"accuracy": "accuracy", "f1": "f1_weighted"},
+    "classification": {"accuracy": "accuracy", "f1": "f1_macro"},
 }
 _PRIMARY = {"regression": ("r2", "R2"), "classification": ("accuracy", "Accuracy")}
 
@@ -152,7 +152,7 @@ def learning_curve_summary(
     splitter, reason = cv_splitter(task, y, seed)
     if splitter is None:
         raise ValueError(reason or "Not enough rows for a learning curve.")
-    metric, scoring = ("R2", "r2") if task == "regression" else ("F1", "f1_weighted")
+    metric, scoring = ("R2", "r2") if task == "regression" else ("F1", "f1_macro")
     sizes, train_scores, val_scores = learning_curve(
         clone(estimator),
         X,

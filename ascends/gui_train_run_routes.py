@@ -448,12 +448,12 @@ def create_train_run_router(
                 out = {
                     "Accuracy": accuracy_score(y_true, y_pred),
                     "Precision": precision_score(
-                        y_true, y_pred, average="weighted", zero_division=0
+                        y_true, y_pred, average="macro", zero_division=0
                     ),
                     "Recall": recall_score(
-                        y_true, y_pred, average="weighted", zero_division=0
+                        y_true, y_pred, average="macro", zero_division=0
                     ),
-                    "F1": f1_score(y_true, y_pred, average="weighted", zero_division=0),
+                    "F1": f1_score(y_true, y_pred, average="macro", zero_division=0),
                 }
                 try:
                     classes = pd.Series(y_true).dropna().unique()
