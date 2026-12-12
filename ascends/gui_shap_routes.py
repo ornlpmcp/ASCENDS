@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
+from ascends.utils.csv_io import read_user_csv
 from ascends.utils.validation import canonicalize_task
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
@@ -141,7 +142,7 @@ def create_shap_router(
             return templates.TemplateResponse("understand.html", ctx)
 
         try:
-            df = pd.read_csv(csv_path)
+            df = read_user_csv(csv_path)
             df2 = _prepare_shap_frame(df, list(inputs), target, str(task))
             X = df2[inputs]
             y = df2[target]

@@ -27,6 +27,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import train_test_split
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.core.data import (
     NON_ASCII_COLUMN_MESSAGE,
     prepare_numeric_features,
@@ -268,7 +269,7 @@ def create_train_run_router(
 
         csv_path = mf.get("csv_path")
         try:
-            df = pd.read_csv(csv_path)
+            df = read_user_csv(csv_path)
         except Exception as e:
             ctx["train_error"] = friendly_error(e, "train")
             attach_error_recovery(ctx, "train", ws_id=ws_id)

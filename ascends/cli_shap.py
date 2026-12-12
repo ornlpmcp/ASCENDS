@@ -8,6 +8,7 @@ import joblib
 import pandas as pd
 import typer
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.cli_app import app
 from ascends.core.data import align_to_features
 from ascends.core.explain import explain_model as core_explain, save_importance_plot
@@ -64,7 +65,7 @@ def shap(
         typer.secho(f"Dataset not found: {csv_path}", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
-    df = pd.read_csv(csv_path)
+    df = read_user_csv(csv_path)
     if target and target in df.columns:
         X_raw = df.drop(columns=[target])
         y = df[target]

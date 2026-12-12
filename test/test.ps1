@@ -35,4 +35,4 @@ uv run python ./classification_gui_smoke.py `
   --model rf `
   --test-size 0.2
 
-Write-Host "✅ Test pipeline completed successfully!"
+Write-Host "[OK] Test pipeline completed successfully!"

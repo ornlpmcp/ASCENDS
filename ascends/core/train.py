@@ -4,6 +4,7 @@ import logging
 from typing import Any, Dict
 import pandas as pd
 from pathlib import Path
+from ascends.utils.csv_io import read_user_csv
 from ascends.core.plan import input_ranges, integer_inputs
 from ascends.core.evaluation import (
     DEFAULT_SEED,
@@ -104,7 +105,7 @@ def train_model(
     # --- Ensure output directory exists ---
     os.makedirs(out_dir, exist_ok=True)
 
-    df = pd.read_csv(csv_path)
+    df = read_user_csv(csv_path)
     if target not in df.columns:
         raise ValueError(f"Target '{target}' not in columns.")
 
@@ -286,7 +287,7 @@ def train_model(
     pd.DataFrame(metrics_rows).to_csv(metrics_csv, index=False)
 
     # also write a small metadata.json for convenience
-    with open(os.path.join(out_dir, "metadata.json"), "w") as f:
+    with open(os.path.join(out_dir, "metadata.json"), "w", encoding="utf-8") as f:
         json.dump(
             {
                 "csv_path": csv_path,
@@ -328,7 +329,7 @@ def train_model(
         "timestamp": datetime.now().isoformat(),
     }
     manifest_path = Path(out_dir) / "manifest.json"
-    with open(manifest_path, "w") as f:
+    with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
 
     print(f"Manifest written to {manifest_path}")

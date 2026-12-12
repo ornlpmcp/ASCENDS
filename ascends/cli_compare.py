@@ -9,6 +9,7 @@ import pandas as pd
 import typer
 from sklearn.model_selection import train_test_split
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.cli_app import app
 from ascends.core.compare import compare_models, comparison_advice
 from ascends.core.data import align_to_features
@@ -37,7 +38,7 @@ def compare(
         typer.secho(str(e), err=True, fg=typer.colors.RED)
         raise typer.Exit(code=1)
     seed = resolve_seed(random_state)
-    df = pd.read_csv(csv)
+    df = read_user_csv(csv)
     if target not in df.columns:
         typer.secho(f"Target '{target}' not in columns.", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=1)

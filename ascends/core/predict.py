@@ -8,6 +8,8 @@ from pathlib import Path
 
 import joblib
 
+from ascends.utils.csv_io import read_user_csv
+
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +28,7 @@ def manifest_input_columns(manifest: dict[str, Any]) -> list[str]:
     csv_path = manifest.get("csv_path")
     if csv_path and Path(csv_path).is_file():
         try:
-            columns = list(pd.read_csv(csv_path, nrows=0).columns)
+            columns = list(read_user_csv(csv_path, nrows=0).columns)
         except Exception as exc:
             logger.warning("Could not read legacy training CSV schema: %s", exc)
         else:

@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from dataclasses import asdict
+from ascends.utils.csv_io import read_user_csv
 from ascends.core.missions import get_mission, missions_for_display
 from ascends.core.datacards import load_card, list_cards
 from ascends.core.nn_ensemble import mlx_available
@@ -153,7 +154,7 @@ def _data_checks_for(mf: Dict[str, Any], task: str) -> list:
         if len(_DATA_CHECK_CACHE) > 32:
             _DATA_CHECK_CACHE.clear()
         try:
-            df = pd.read_csv(csv_path)
+            df = read_user_csv(csv_path)
             _DATA_CHECK_CACHE[key] = diagnose_dataset(df, target, list(inputs), task)
         except Exception as exc:
             logger.warning("Data check skipped: %s", exc)

@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.cli_app import app
 from ascends.core.correlation import run_correlation
 
@@ -46,7 +47,7 @@ def correlation(
     else:
         raise typer.BadParameter("task must be 'r|regression' or 'c|classification'")
 
-    df = pd.read_csv(csv)
+    df = read_user_csv(csv)
 
     # If random_state provided and MI used, set numpy random seed for determinism
     if random_state is not None:

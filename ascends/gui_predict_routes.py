@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from joblib import load
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.core.data import (
     NON_ASCII_COLUMN_MESSAGE,
     compare_prediction_columns,
@@ -89,7 +89,7 @@ def _legacy_ranges(manifest: dict[str, Any], inputs: list[str]) -> dict[str, lis
     if not csv_path or not Path(csv_path).is_file() or not inputs:
         return {}
     try:
-        return input_ranges(pd.read_csv(csv_path, usecols=lambda c: c in set(inputs)))
+        return input_ranges(read_user_csv(csv_path, usecols=lambda c: c in set(inputs)))
     except Exception:
         return {}
 
@@ -478,7 +478,7 @@ def create_predict_router(
 
         try:
             raw = await csvfile.read()
-            df = pd.read_csv(io.BytesIO(raw))
+            df = read_user_csv(raw)
         except Exception as e:
             ctx["predict_errors"] = [friendly_error(e, "predict")]
             attach_error_recovery(ctx, "predict")

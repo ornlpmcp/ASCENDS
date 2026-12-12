@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import List
 
 import click
-import pandas as pd
 import typer
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.cli_app import app
 from ascends.core.data import compare_prediction_columns, prediction_column_notices
 from ascends.core.predict import batch_predict as core_predict
@@ -67,7 +67,7 @@ def predict(
         )
         raise typer.Exit(code=1)
 
-    df = pd.read_csv(csv)
+    df = read_user_csv(csv)
     # Exact-case match first; otherwise a unique case-insensitive match.
     comparison = compare_prediction_columns(
         list(df.columns), list(raw_inputs or []), manifest.get("target")

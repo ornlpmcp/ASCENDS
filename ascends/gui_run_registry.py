@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +15,11 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
-RUNS_DIR = Path("runs")
+WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10)}
+
+# Anchored to the app folder (next to workspace/), not the current directory,
+# so a shortcut started elsewhere still finds the same runs. ASCENDS_RUNS_DIR overrides.
+RUNS_DIR = Path(os.environ.get("ASCENDS_RUNS_DIR") or Path(__file__).resolve().parent.parent / "runs")
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -23,8 +28,11 @@ def slugify_name(name: str) -> str:
     name = name.strip()
     if not name:
         return ""
-    slug = re.sub(r"[^A-Za-z0-9_\-]+", "_", name)
-    return slug.strip("_-")
+    slug = re.sub(r"[^A-Za-z0-9_\-]+", "_", name).strip("_-")
+    # Windows cannot create folders named CON, NUL, COM1 and so on.
+    if slug.upper() in WINDOWS_RESERVED:
+        slug = f"{slug}_run"
+    return slug
 
 
 def unique_run_name(base: str) -> str:

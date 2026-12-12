@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from joblib import dump
 
+from ascends.utils.csv_io import read_user_csv
 from ascends.core.plan import input_ranges, integer_inputs
 from ascends.core.explain import importance_table_rows
 from ascends.core.interpret import explain_metrics, insight_level, interpret_run, overall_verdict
@@ -149,7 +150,7 @@ def _render_report_html(
         try:
             csv_path = rec.get("csv_path")
             if csv_path:
-                df_tmp = pd.read_csv(csv_path, usecols=[target])
+                df_tmp = read_user_csv(csv_path, usecols=[target])
                 target_values = df_tmp[target].dropna().tolist()
         except Exception as exc:
             logger.warning("Could not read target values for the report: %s", exc)

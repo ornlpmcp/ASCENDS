@@ -14,6 +14,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from ascends.utils.csv_io import read_user_csv, to_utf8
 from ascends.core.data import NON_ASCII_COLUMN_MESSAGE, prepare_numeric_features, warn_non_ascii_columns
 from ascends.gui_interpretation import small_dataset_warning, summarize_dataframe
 from ascends.gui_messages import (
@@ -48,7 +49,9 @@ async def _save_csv(file: UploadFile, uploads_dir: Path) -> Path:
     if len(content) > MAX_UPLOAD_BYTES:
         mb = len(content) // (1024 * 1024)
         raise ValueError(f"File too large ({mb} MB). Maximum allowed is 50 MB.")
-    dest.write_bytes(content)
+    # Excel CSVs may be cp949/cp1252; store UTF-8 so every later read works.
+    utf8, _ = to_utf8(content)
+    dest.write_bytes(utf8)
     return dest
 
 
@@ -86,7 +89,7 @@ def _prepare_corr_dataframe(
     inputs: list[str],
     task: str = "r",
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    raw = pd.read_csv(csv_path)
+    raw = read_user_csv(csv_path)
     cols = list(inputs) + [target]
     missing = [column for column in cols if column not in raw.columns]
     prepared = prepare_numeric_features(raw, inputs, target, task=task)
@@ -125,10 +128,10 @@ def _add_preview(ctx: dict[str, Any], csv_path: str | None, nrows: int = PREVIEW
     if not csv_path:
         return
     try:
-        df_preview = pd.read_csv(csv_path, nrows=nrows)
+        df_preview = read_user_csv(csv_path, nrows=nrows)
         ctx["preview_headers"] = list(df_preview.columns)
         ctx["preview_rows"] = df_preview.astype(object).where(pd.notnull(df_preview), None).values.tolist()
-        df_summary = pd.read_csv(csv_path)
+        df_summary = read_user_csv(csv_path)
         ctx["data_summary"] = summarize_dataframe(df_summary)
     except Exception as exc:
         logger.warning("Data preview was skipped for %s: %s", csv_path, exc)
@@ -186,7 +189,7 @@ def create_correlation_router(
             try:
                 csv_path = artifacts.get(active_metric, {}).get("csv")
                 if csv_path:
-                    dfm = pd.read_csv(csv_path)
+                    dfm = read_user_csv(csv_path)
                     if active_metric in {"pearson", "spearman"}:
                         dfm = dfm.sort_values(by="score", key=lambda s: np.abs(s), ascending=False)
                     else:
@@ -434,7 +437,7 @@ def create_correlation_router(
             )
         saved = await _save_csv(csvfile, uploads_dir)
         try:
-            df = pd.read_csv(saved, nrows=PREVIEW_NROWS)
+            df = read_user_csv(saved, nrows=PREVIEW_NROWS)
             headers = list(df.columns)
             rows = df.astype(object).where(pd.notnull(df), None).values.tolist()
         except Exception as e:
@@ -453,7 +456,7 @@ def create_correlation_router(
             "selected": [],
         }
         save_manifest(ws_id, manifest)
-        data_summary = summarize_dataframe(pd.read_csv(saved))
+        data_summary = summarize_dataframe(read_user_csv(saved))
         ctx: dict[str, Any] = {
             "request": request,
             "ws_id": ws_id,
@@ -567,7 +570,7 @@ def create_correlation_router(
         if not csv_path or not target or feature not in allowed:
             return Response(status_code=404)
         try:
-            df = pd.read_csv(csv_path, usecols=[feature, target])
+            df = read_user_csv(csv_path, usecols=[feature, target])
             png = feature_target_png(df, feature, target, _current_task_from_manifest(mf))
         except Exception as exc:
             logger.warning("Scatter plot failed for %s: %s", feature, exc)
@@ -583,7 +586,7 @@ def create_correlation_router(
         if not csv_path or not target or feature not in allowed:
             return JSONResponse({"error": "Unknown workspace or column."}, status_code=404)
         try:
-            df = pd.read_csv(csv_path, usecols=[feature, target])
+            df = read_user_csv(csv_path, usecols=[feature, target])
             data = feature_target_data(df, feature, target, _current_task_from_manifest(mf))
         except Exception as exc:
             logger.warning("Scatter data failed for %s: %s", feature, exc)
@@ -612,7 +615,7 @@ def create_correlation_router(
             if not csv_path:
                 continue
             try:
-                dfm = pd.read_csv(csv_path)
+                dfm = read_user_csv(csv_path)
             except Exception as e:
                 return JSONResponse({"error": f"Failed to read {metric_name} CSV: {e}"}, status_code=500)
             if "feature" not in dfm.columns or "score" not in dfm.columns:
