@@ -1,0 +1,105 @@
+# Build the portable Windows bundle on a Windows runner, smoke-test it from a
+# fresh unzip, and optionally attach it to an existing GitHub release.
+name: Windows bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (for example v0.10.0)"
+        required: true
+      upload:
+        description: "Attach the zip to the release with this tag"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+
+      - name: Install a standalone Python 3.11
+        # The bundle copies this Python, so use uv's relocatable build,
+        # not the runner's system Python.
+        run: uv python install 3.11
+
+      - name: Build the bundle
+        env:
+          UV_PYTHON: "3.11"
+          UV_PYTHON_PREFERENCE: only-managed
+        run: ./bundle/make_bundle.ps1
+
+      - name: Smoke-test from a fresh unzip
+        run: |
+          $zip = Get-ChildItem dist -Filter "ASCENDS-*-windows-*.zip" | Select-Object -First 1
+          "Archive: $($zip.Name)  $([math]::Round($zip.Length / 1MB)) MB"
+          $dest = Join-Path $env:RUNNER_TEMP "smoke"
+          Expand-Archive -Path $zip.FullName -DestinationPath $dest
+          $top = Get-ChildItem $dest -Directory | Select-Object -First 1
+          $app = Join-Path $top.FullName "app"
+          $size = (Get-ChildItem $top.FullName -Recurse -File | Measure-Object Length -Sum).Sum
+          "On disk: $([math]::Round($size / 1MB)) MB"
+          $env:ASCENDS_RUNS_DIR = Join-Path $env:RUNNER_TEMP "runs"
+
+          # First GUI start from the fresh unzip.
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $gui = Start-Process -FilePath (Join-Path $app "launch_cli.bat") `
+            -ArgumentList "gui", "--port", "7790", "--no-reload" -PassThru -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 240; $i++) {
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:7790/
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $ok) { throw "GUI did not answer within 2 minutes" }
+          "First GUI start: $([math]::Round($sw.Elapsed.TotalSeconds, 1)) s"
+          $ver = (Invoke-RestMethod http://127.0.0.1:7790/openapi.json).info.version
+          "GUI version: $ver"
+          foreach ($page in "/missions", "/data/fatigue") {
+            $code = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:7790$page").StatusCode
+            "$page -> $code"
+          }
+          Stop-Process -Id $gui.Id -Force -ErrorAction SilentlyContinue
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+
+          # Train and compare from the command line inside the bundle.
+          $csv = Join-Path $app "ASCENDS\examples\concrete.csv"
+          & (Join-Path $app "launch_cli.bat") compare --csv $csv --target Strength --task r
+          if ($LASTEXITCODE -ne 0) { throw "compare failed" }
+          $run = Join-Path $env:RUNNER_TEMP "runs\concrete_rf"
+          & (Join-Path $app "launch_cli.bat") train --csv $csv --target Strength --task r --model rf --out $run
+          if ($LASTEXITCODE -ne 0) { throw "train failed" }
+          & (Join-Path $app "launch_cli.bat") shap $run
+          if ($LASTEXITCODE -ne 0) { throw "shap failed" }
+
+          # No bytecode should be written next to the precompiled files.
+          $pyc = Get-ChildItem $top.FullName -Recurse -Filter *.pyc |
+            Where-Object { $_.LastWriteTime -gt $zip.LastWriteTime }
+          "New .pyc files after running: $($pyc.Count)"
+
+      - name: Keep the zip as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ascends-windows-bundle
+          path: dist/ASCENDS-*-windows-*.zip
+          retention-days: 7
+
+      - name: Attach the zip to the release
+        if: ${{ inputs.upload }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" (Get-ChildItem dist -Filter "ASCENDS-*-windows-*.zip").FullName --clobber
