@@ -1,8 +1,33 @@
 # ASCENDS
 
-**A practical ML toolkit for scientists who want answers, not boilerplate.**
+**Bring your experiment data. Learn machine learning by doing. Let the data tell you what to try next.**
 
-ASCENDS (Advanced data SCiEnce toolkit for Non-Data Scientists) helps research users run local machine learning on their CSV data through a GUI and CLI.
+ASCENDS (Advanced data SCiEnce toolkit for Non-Data Scientists) is for people who run experiments — engineers, materials scientists, students in a lab course — and end up with a spreadsheet of results. You do not need to be a data scientist. You need a question and a CSV.
+
+## Philosophy
+
+ASCENDS makes three promises.
+
+1. **Your own data, from the first minute.** The bundled samples are there to learn the buttons. The real lesson starts when you load the CSV from your own bench, furnace, test rig, or simulation. Everything runs locally; no data leaves your machine.
+2. **Learn by doing, honestly.** A number on its own teaches nothing. Every result should sit next to something to compare against — train vs. test, cross-validation, a "predict the mean" baseline — and come with a plain-language note on what it means and when not to trust it.
+3. **Close the loop.** A trained model is not the end of the work. It should help you decide which experiment to run next: which variables actually matter, where the model is unsure, and which part of your design space you have not explored yet.
+
+### The experiment loop
+
+```text
+  run experiments ──► CSV ──► Explore ──► Train ──► Understand ──► Plan next experiment
+        ▲                                                                   │
+        └───────────────────────────────────────────────────────────────────┘
+```
+
+| Loop step | What you ask | In ASCENDS today |
+|-----------|--------------|------------------|
+| Explore | Which inputs move my output at all? | Correlation step (Pearson, Spearman, MI, dCor) |
+| Train | Can a model learn the relationship? | Train step, train/test metrics, cross-validation |
+| Understand | Should I trust it? Why does it predict that? | Parity / confusion plots, SHAP, run report |
+| Plan next | What should I test next? | Predict step: score candidate conditions before running them (see `examples/fatigue_inputs_sample50.csv`) |
+
+Planned work toward closing the loop — baseline comparison, uncertainty-aware models, and next-experiment suggestions — is tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What It Does
 

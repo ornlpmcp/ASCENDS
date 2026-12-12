@@ -1,11 +1,34 @@
 # ASCENDS Roadmap
 
-> Last updated: 2026-05-06 (v0.5.0)
+> Last updated: 2026-12-12 (v0.9.0)
 
 ## Design Philosophy
 
-> **"Upload CSV → Train model → Understand results → Share."**
-> Every feature must directly serve this flow. ASCENDS is built for domain experts, not data scientists — simplicity is a feature, not a limitation.
+> **"Bring your experiment data. Learn machine learning by doing. Let the data tell you what to try next."**
+
+ASCENDS is built for experimentalists — engineers, materials scientists, and students in lab courses — not for data scientists. Simplicity is a feature, not a limitation. The product is the experiment loop:
+
+> **Run experiments → Explore → Train → Understand → Plan the next experiment → repeat.**
+
+Every feature must pass at least one of these tests, and must not work against any of them:
+
+1. **Own data** — Does it help a user get from *their* CSV to a first honest result quickly?
+2. **Learn by doing** — Does it show the result next to a comparison (baseline, train vs. test, CV, another model) and explain in plain language what it means and when not to trust it?
+3. **Next experiment** — Does it help the user decide what to measure, vary, or test next?
+
+---
+
+## Next — Experiment Loop Overhaul
+
+> Direction set 2026-12-12. Detailed scope is still to be agreed; items below are the candidate list from the learner-perspective review.
+
+- [ ] **Curated model lineup** — Replace near-duplicate options with a short, explainable set; each model gets a one-line "when to use" note; hide models that do not apply to the selected task
+- [ ] **Baseline everywhere** — Show a mean / majority-class baseline next to every metric
+- [ ] **Uncertainty-aware models** — Add a model that reports prediction uncertainty (e.g. Gaussian process) so the user can see where the model is unsure
+- [ ] **Next-experiment suggestions** — Rank candidate conditions by predicted value and by uncertainty (exploit vs. explore), starting from the existing Predict step
+- [ ] **One interpretation source** — Merge the GUI and report interpretation rules so the same run gets the same verdict everywhere
+- [ ] **Learning datasets with data cards** — Promote the steel fatigue example, document every sample's columns, units, source, and "what you can learn from it"
+- [ ] **Guided exercises** — Short in-app missions and `tutorials/` walkthroughs (first model, overfitting on purpose, questioning SHAP)
 
 ---
 
