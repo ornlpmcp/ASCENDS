@@ -42,7 +42,7 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 
-from ascends.utils.validation import canonicalize_task
+from ascends.utils.validation import TASK_ALIASES, canonicalize_task
 
 try:
     from xgboost import XGBClassifier, XGBRegressor  # type: ignore
@@ -55,15 +55,6 @@ except Exception:
 
 
 SUPPORTED_TASKS = {"regression", "classification"}
-TASK_ALIASES = {
-    "r": "regression",
-    "reg": "regression",
-    "regression": "regression",
-    "c": "classification",
-    "clf": "classification",
-    "class": "classification",
-    "classification": "classification",
-}
 
 KIND_ALIASES = {
     "linear": "linear",

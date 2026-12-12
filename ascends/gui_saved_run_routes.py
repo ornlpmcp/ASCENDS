@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from joblib import dump
 
 from ascends.core.interpret import insight_level, interpret_run
+from ascends.utils.validation import task_code
 from ascends.gui_interpretation import format_cv_summary, get_metric_help, get_plot_guidance
 
 logger = logging.getLogger("ascends.gui")
@@ -111,7 +112,7 @@ def _render_report_html(
     out_dir: Optional[Path] = None,
 ) -> str:
     """Render report.html from a LAST_TRAIN record and return HTML string."""
-    task = rec["params"].get("task", "r")
+    task = task_code(rec["params"].get("task"), default="r")
     task_label = "Classification" if task == "c" else "Regression"
     train_metrics = dict(rec.get("metrics_train") or {})
     test_metrics = dict(rec.get("metrics_test") or {})

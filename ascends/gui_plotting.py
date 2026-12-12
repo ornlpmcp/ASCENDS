@@ -136,6 +136,7 @@ def save_confusion_plot(
     disp = ConfusionMatrixDisplay.from_predictions(
         y_true,
         y_pred,
+        labels=labels,
         display_labels=labels,
         cmap="Blues",
         colorbar=True,

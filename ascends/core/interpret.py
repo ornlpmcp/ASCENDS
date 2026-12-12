@@ -7,6 +7,8 @@ Designed to be replaced or augmented by an LLM layer later if needed.
 from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
+from ascends.utils.validation import canonicalize_task
+
 
 # ---------------------------------------------------------------------------
 # Regression
@@ -325,17 +327,20 @@ def interpret_run(
     Metric names are matched case-insensitively so GUI and CLI runs get the
     same insights. ``cv_summary`` is the headline CV result (metric/mean/std).
     """
-    task = task.lower()
+    try:
+        task = canonicalize_task(task)
+    except ValueError:
+        task = ""
     train = _lower_keys(train_metrics)
     test = _lower_keys(test_metrics)
     baseline = _lower_keys(baseline_metrics)
     flexible = (model_kind or "").lower() in FLEXIBLE_MODELS
-    if task in ("regression", "r"):
+    if task == "regression":
         insights = interpret_regression(
             train, test, n_train, n_test, target_values,
             cv=cv_summary, flexible=flexible, baseline_metrics=baseline,
         )
-    elif task in ("classification", "c"):
+    elif task == "classification":
         insights = interpret_classification(
             train, test, n_train, n_test, class_counts,
             cv=cv_summary, flexible=flexible, baseline_metrics=baseline,

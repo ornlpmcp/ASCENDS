@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
+from ascends.utils.validation import canonicalize_task
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -137,7 +138,7 @@ def create_shap_router(
             df2 = _prepare_shap_frame(df, list(inputs), target, str(task))
             X = df2[inputs]
             y = df2[target]
-            task_name = "classification" if str(task).lower() == "c" else "regression"
+            task_name = canonicalize_task(task)
             expl = core_explain(
                 model=est,
                 X=X,

@@ -7,13 +7,11 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from uuid import uuid4
 
-import dcor
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
-from sklearn.feature_selection import mutual_info_classif, mutual_info_regression
 
 from ascends.core.data import NON_ASCII_COLUMN_MESSAGE, prepare_numeric_features, warn_non_ascii_columns
 from ascends.gui_interpretation import small_dataset_warning, summarize_dataframe
@@ -27,6 +25,8 @@ from ascends.gui_messages import (
     non_numeric_columns_message,
     rows_removed_message,
 )
+from ascends.core.correlation import compute_correlations
+from ascends.utils.validation import task_code
 from ascends.gui_plotting import plot_metric_bars
 
 PREVIEW_NROWS = 5
@@ -63,7 +63,7 @@ def _current_task_from_manifest(manifest: dict[str, Any]) -> str:
     corr_task = (manifest.get("corr") or {}).get("task")
     manifest_task = manifest.get("task")
     train_task = (manifest.get("train_params") or {}).get("task")
-    return corr_task or manifest_task or train_task or "r"
+    return task_code(corr_task or manifest_task or train_task, default="r")
 
 
 def _compute_correlations(
@@ -73,72 +73,8 @@ def _compute_correlations(
     metrics: list[str],
     task: str,
 ) -> dict[str, pd.DataFrame]:
-    if task == "c":
-        y = pd.Series(df[target]).astype("category").cat.codes.values
-    else:
-        y = df[target].values
-    x_frame = df[inputs]
-    out: dict[str, pd.DataFrame] = {}
-
-    if "pearson" in metrics:
-        vals = []
-        for column in inputs:
-            x = df[column].values
-            if np.std(x) == 0 or np.std(y) == 0:
-                vals.append((column, 0.0))
-            else:
-                r = np.corrcoef(x, y)[0, 1]
-                vals.append((column, float(r)))
-        out["pearson"] = pd.DataFrame(vals, columns=["feature", "score"]).sort_values(
-            by="score", key=lambda s: np.abs(s), ascending=False
-        )
-
-    if "spearman" in metrics:
-        vals = []
-        y_rank = pd.Series(y).rank(method="average").values
-        for column in inputs:
-            x_rank = df[column].rank(method="average").values
-            if np.std(x_rank) == 0 or np.std(y_rank) == 0:
-                vals.append((column, 0.0))
-            else:
-                r = np.corrcoef(x_rank, y_rank)[0, 1]
-                vals.append((column, float(r)))
-        out["spearman"] = pd.DataFrame(vals, columns=["feature", "score"]).sort_values(
-            by="score", key=lambda s: np.abs(s), ascending=False
-        )
-
-    if "mi" in metrics:
-        if task == "c":
-            mi_vals = mutual_info_classif(x_frame.values, y, random_state=0)
-        else:
-            mi_vals = mutual_info_regression(x_frame.values, y, random_state=0)
-        out["mi"] = pd.DataFrame({"feature": inputs, "score": mi_vals}).sort_values(
-            by="score", ascending=False
-        )
-
-    if "dcor" in metrics:
-        vals = []
-        y_f = np.asarray(y, dtype=np.float64)
-        n = len(y_f)
-        if n > 5000:
-            rng = np.random.RandomState(0)
-            idx = rng.choice(n, 5000, replace=False)
-            y_f = y_f[idx]
-            x_sub = x_frame.iloc[idx, :]
-        else:
-            x_sub = x_frame
-        for column in inputs:
-            x = np.asarray(x_sub[column].values, dtype=np.float64)
-            try:
-                score = float(dcor.distance_correlation(x, y_f))
-            except Exception:
-                score = 0.0
-            vals.append((column, score))
-        out["dcor"] = pd.DataFrame(vals, columns=["feature", "score"]).sort_values(
-            by="score", ascending=False
-        )
-
-    return out
+    """GUI wrapper around the shared core correlation computation."""
+    return compute_correlations(df, target, list(inputs), list(metrics), task)
 
 
 def _prepare_corr_dataframe(
@@ -277,6 +213,7 @@ def create_correlation_router(
         task: str = Form("r"),
         view: str = Form("wide"),
     ) -> HTMLResponse:
+        task = task_code(task, default="r")
         mf = load_manifest(ws_id)
         if not mf:
             ctx = {"request": request, "error": "Invalid session. Please re-upload CSV."}

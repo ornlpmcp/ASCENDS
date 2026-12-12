@@ -35,6 +35,7 @@ from ascends.core.evaluation import (
     cv_headline,
     resolve_seed,
 )
+from ascends.utils.validation import task_code
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
     format_cv_summary,
@@ -162,7 +163,10 @@ def create_train_run_router(
             }
         )
 
-        task = (task or "r").lower()
+        try:
+            task = task_code(task)
+        except ValueError:
+            task = ""
         if task not in {"r", "c"}:
             ctx["train_error"] = (
                 "Task must be 'r' (regression) or 'c' (classification)."

@@ -62,6 +62,86 @@ def _finite_score(metric: str, feature: str, score: float) -> float:
     return float(score)
 
 
+SUPPORTED_METRICS = ("pearson", "spearman", "mi", "dcor")
+DCOR_MAX_ROWS = 5000
+RANDOM_STATE = 0
+
+
+def score_feature(
+    metric: str,
+    feature: str,
+    x_values: np.ndarray,
+    y_values: np.ndarray,
+    task: str,
+    mi_neighbors: int = 3,
+) -> float:
+    """Association between one input and the target on aligned complete cases.
+
+    A constant input (or constant target) has no association and scores 0.0.
+    MI uses a fixed random state and dCor subsamples very large data, so the
+    GUI and CLI report identical, repeatable numbers.
+    """
+    task = canonicalize_task(task)
+    _require_samples(metric, feature, len(x_values))
+    if np.ptp(x_values) == 0 or np.ptp(y_values) == 0:
+        return 0.0
+    if metric == "pearson":
+        score, _ = pearsonr(x_values, y_values)
+    elif metric == "spearman":
+        score, _ = spearmanr(x_values, y_values)
+    elif metric == "mi":
+        k = _safe_neighbors(len(x_values), mi_neighbors)
+        mi = mutual_info_regression if task == "regression" else mutual_info_classif
+        score = mi(
+            x_values.reshape(-1, 1), y_values, n_neighbors=k, random_state=RANDOM_STATE
+        )[0]
+    elif metric == "dcor":
+        if len(x_values) > DCOR_MAX_ROWS:
+            idx = np.random.RandomState(RANDOM_STATE).choice(
+                len(x_values), DCOR_MAX_ROWS, replace=False
+            )
+            x_values, y_values = x_values[idx], y_values[idx]
+        score = dcor.distance_correlation(x_values, y_values)
+    else:
+        raise ValueError(f"Unsupported correlation metric: {metric!r}")
+    return _finite_score(metric, feature, float(score))
+
+
+def compute_correlations(
+    df: pd.DataFrame,
+    target: str,
+    inputs: List[str],
+    metrics: List[str],
+    task: str,
+    mi_neighbors: int = 3,
+) -> Dict[str, pd.DataFrame]:
+    """Score every input against the target for each metric.
+
+    Returns ``{metric: DataFrame(feature, score)}`` sorted by strength
+    (absolute value for signed metrics). Shared by the GUI and the CLI.
+    """
+    task = canonicalize_task(task)
+    if target not in df.columns:
+        raise ValueError(f"Target column '{target}' was not found.")
+    unknown = set(metrics) - set(SUPPORTED_METRICS)
+    if unknown:
+        raise ValueError(f"Unsupported correlation metrics: {sorted(unknown)}")
+
+    y = _encode_target(df[target], task)
+    pairs = {feature: _complete_cases(df[feature], y) for feature in inputs}
+    out: Dict[str, pd.DataFrame] = {}
+    for metric in metrics:
+        rows = [
+            (feature, score_feature(metric, feature, x, yv, task, mi_neighbors))
+            for feature, (x, yv) in pairs.items()
+        ]
+        table = pd.DataFrame(rows, columns=["feature", "score"])
+        out[metric] = table.sort_values(
+            by="score", key=lambda s: np.abs(s), ascending=False, kind="stable"
+        ).reset_index(drop=True)
+    return out
+
+
 def run_correlation(
     df: pd.DataFrame,
     target: str,
@@ -70,72 +150,19 @@ def run_correlation(
     topk: int = None,
     mi_neighbors: int = 3,
 ) -> Dict[str, Dict[str, float]]:
-    """Run correlation analysis on the dataset and return scores per metric.
-
-    Args:
-        df: The dataset to analyze.
-        target: The target column name.
-        task: The type of task ('regression' or 'classification').
-        metrics: List of metrics to calculate.
-        topk: Number of top features to return per metric.
-
-    Returns:
-        A dictionary mapping each metric to a dictionary of features and their scores.
+    """CLI entry point: scores for every numeric input, per metric, strongest first.
 
     Raises:
-        ValueError: If the task is not 'regression' or 'classification'.
+        ValueError: unknown task/metric, missing target, or too few complete cases.
     """
     task = canonicalize_task(task)
     if target not in df.columns:
         raise ValueError(f"Target column '{target}' was not found.")
-
-    supported_metrics = {"pearson", "spearman", "mi", "dcor"}
-    unknown_metrics = set(metrics) - supported_metrics
-    if unknown_metrics:
-        raise ValueError(f"Unsupported correlation metrics: {sorted(unknown_metrics)}")
-
-    y = _encode_target(df[target], task)
-
-    # Initialize results dictionary for each metric
-    results = {metric: {} for metric in metrics}
-
-    # Select only numeric columns
-    X = df.drop(columns=[target]).select_dtypes(include=[float, int])
-
-    for metric in metrics:
-        for feature in X.columns:
-            x_values, y_values = _complete_cases(X[feature], y)
-            _require_samples(metric, feature, len(x_values))
-
-            if metric == "pearson":
-                corr, _ = pearsonr(x_values, y_values)
-            elif metric == "spearman":
-                corr, _ = spearmanr(x_values, y_values)
-            elif metric == "mi":
-                k = _safe_neighbors(len(x_values), mi_neighbors)
-                if task == "regression":
-                    corr = mutual_info_regression(
-                        x_values.reshape(-1, 1), y_values, n_neighbors=k
-                    )[0]
-                else:
-                    corr = mutual_info_classif(
-                        x_values.reshape(-1, 1), y_values, n_neighbors=k
-                    )[0]
-            elif metric == "dcor":
-                corr = dcor.distance_correlation(x_values, y_values)
-            results[metric][feature] = _finite_score(metric, feature, corr)
-
-    # Convert np.float64 to float for JSON serialization
-    results = {
-        metric: {feature: float(score) for feature, score in scores.items()}
-        for metric, scores in results.items()
-    }
-    for metric, scores in results.items():
-        sorted_features = sorted(
-            scores.items(), key=lambda item: abs(item[1]), reverse=True
-        )
+    inputs = list(df.drop(columns=[target]).select_dtypes(include=[float, int]).columns)
+    tables = compute_correlations(df, target, inputs, list(metrics), task, mi_neighbors)
+    results: Dict[str, Dict[str, float]] = {}
+    for metric, table in tables.items():
         if topk:
-            sorted_features = sorted_features[:topk]
-        results[metric] = dict(sorted_features)
-
+            table = table.head(topk)
+        results[metric] = {str(f): float(v) for f, v in zip(table["feature"], table["score"])}
     return results

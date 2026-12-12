@@ -4,6 +4,8 @@ import logging
 import re
 from typing import Tuple, Optional
 import pandas as pd
+
+from ascends.utils.validation import task_code
 from dataclasses import dataclass
 from sklearn.model_selection import (
     train_test_split,
@@ -76,7 +78,7 @@ def prepare_numeric_features(
     Classification targets may remain categorical strings. Regression targets are
     coerced to numeric so invalid target values are dropped before fitting.
     """
-    task_key = (task or "r").lower()
+    task_key = task_code(task, default="r")
     skipped_identifier: list[str] = []
     skipped_non_numeric: list[str] = []
     used_inputs: list[str] = []
@@ -220,7 +222,7 @@ def diagnose_dataset(
     Returns a list of ``{"level": "warning" | "info" | "ok", "message": ...}``.
     The checks only describe the data; they never change it.
     """
-    task = "c" if str(task).lower().startswith("c") else "r"
+    task = task_code(task, default="r")
     checks: list[dict[str, str]] = []
 
     def add(level: str, message: str) -> None:
