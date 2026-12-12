@@ -5,3 +5,6 @@
 *.ps1 text eol=crlf
 *.sh text eol=lf
 *.command text eol=lf
+
+# Vendored assets are checked by SHA-256; never convert their line endings.
+static/vendor/** -text
