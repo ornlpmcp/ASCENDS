@@ -23,7 +23,7 @@ Every feature must pass at least one of these tests, and must not work against a
 - Work is grouped into **phases** that follow the experiment loop. Finish a phase before starting the next unless an item says otherwise.
 - Each item has an ID (`P1-03`) so commits, PRs, and notes can refer to it.
 - **Done when** states the check that closes the item.
-- Items marked **Decision** need a choice from the project lead before work starts; see [Open decisions](#open-decisions).
+- Items marked **Decision** need a choice from the project lead before work starts; see [Decisions](#decisions).
 - Every phase ends with: tests pass (`uv run pytest -q`), lint passes (`uv run ruff check .`), saved runs from earlier versions still load, and `CHANGELOG.md` is updated.
 
 | Phase | Theme | Status |
@@ -69,7 +69,7 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
 
 ### 1B. Model lineup
 
-- [ ] **P1-08 Curated model lineup** **Decision** — Today four linear options give identical results (R² 0.720 on Boston, 0.965 on fatigue) and three tree ensembles overlap. Proposed set:
+- [ ] **P1-08 Curated model lineup** — Today four linear options give identical results (R² 0.720 on Boston, 0.965 on fatigue) and three tree ensembles overlap. Proposed set:
 
   | Model | Role for the learner |
   |-------|----------------------|
@@ -129,8 +129,8 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ### 2D. Front-end stack (supports 2B and 2C)
 
-- [ ] **P2-14 Partial page updates with htmx** **Decision** — Vendor htmx (no build step, works with Jinja and the current CSP) so changing a model or a setting does not reload the whole page. *(replaces "Frontend modernization: TypeScript + Tailwind")*
-- [ ] **P2-15 Interactive charts** **Decision** — Vendor an offline chart library (e.g. Plotly.js) for hover and click on parity, scatter, and SHAP plots; keep matplotlib for report and PNG export.
+- [ ] **P2-14 Partial page updates with htmx** — Vendor htmx (no build step, works with Jinja and the current CSP) so changing a model or a setting does not reload the whole page. *(replaces "Frontend modernization: TypeScript + Tailwind")*
+- [ ] **P2-15 Interactive charts** — Vendor an offline chart library (e.g. Plotly.js) for hover and click on parity, scatter, and SHAP plots; keep matplotlib for report and PNG export.
 
 ---
 
@@ -153,7 +153,7 @@ Goal: a trained model helps the user choose the next experiment.
 Goal: a student can learn the loop without a teacher in the room.
 
 - [ ] **P4-01 Data cards** — For each bundled dataset: source, license, column meanings and units, target, and "what you can learn from it". Shown in the GUI and stored next to the CSV.
-- [ ] **P4-02 Boston housing decision** **Decision** — Replace with a dataset without the racially derived `b` column (e.g. California housing), or keep it as an explicit lesson on questioning inputs.
+- [ ] **P4-02 Boston housing decision** — Replace with a dataset without the racially derived `b` column (e.g. California housing), or keep it as an explicit lesson on questioning inputs.
 - [ ] **P4-03 More engineering datasets** — Candidates: concrete compressive strength, airfoil self-noise, building energy efficiency, combined-cycle power plant. Check each license before bundling.
 - [ ] **P4-04 Imbalanced classification example** — An engineering pass/fail or defect dataset where accuracy is misleading and F1 matters.
 - [ ] **P4-05 In-app guided missions** — Short task cards, e.g. "train Linear on one input, then RF on all inputs — what changed?", "overfit on purpose", "question the top SHAP feature".
@@ -168,6 +168,16 @@ Goal: a student can learn the loop without a teacher in the room.
 - [ ] **P5-03 Bundle size** — Set a compressed-size target; clean duplicate `dist` outputs; review heavy dependencies (numba + llvmlite pulled in by SHAP, about 130 MB; XGBoost if dropped in P1-08). *(carried over from TODO)*
 - [ ] **P5-04 Remove dead front-end experiments** — `/ui-lab`, `static/ts/`, `static/css/tw-poc.css`, `static/js/ui-lab.js`, and stub files `static/css/app.css`, `templates/index.html`, `templates/table.html`. *(closes the TypeScript + Tailwind PoC from TODO)*
 - [ ] **P5-05 App factory** — Convert `ascends_server.py` wiring into an app factory if tests or packaging need it. *(carried over from v0.5.0)*
+- [ ] **P5-06 Windows readiness** — Audit done 2026-12-12; fix after Phases 1–4 so new code is covered too. Findings:
+  - CSV files saved by Excel on Korean Windows are cp949 (Western: cp1252, or UTF-8 with BOM); pandas assumes UTF-8 and fails. Add one encoding-tolerant reader for every user CSV (GUI upload, GUI predict upload, CLI `--csv`, saved `csv_path`) and normalize uploads to UTF-8.
+  - `open()` calls without `encoding=` in `cli_parity.py`, `core/predict.py`, `core/train.py`, `core/reporting.py`.
+  - Console output with non-ASCII (`cli_gui.py` prints an emoji) can crash when output is redirected on Windows; reconfigure stdout/stderr or keep CLI output ASCII; set `PYTHONUTF8=1` in `scripts/run_gui.bat`, `scripts/run_gui.ps1`, and the bundle's `launch_gui.ps1`.
+  - `bundle/make_bundle.ps1` and `test/test.ps1` contain non-ASCII characters without a BOM; Windows PowerShell 5.1 misreads them. Make them ASCII-only.
+  - No `.gitattributes`: add `*.bat`/`*.cmd`/`*.ps1` as CRLF and `*.sh` as LF.
+  - `slugify_name` allows Windows reserved names (`CON`, `NUL`, `AUX`, `PRN`, `COM1`–`COM9`, `LPT1`–`LPT9`) as run folder names.
+  - `RUNS_DIR = Path("runs")` depends on the working directory; launchers `cd` to the project root, but a shortcut started elsewhere would scatter runs.
+  - CI runs only on Ubuntu; add `windows-latest` to the test matrix.
+  - Done when: the CI suite passes on Windows, a cp949 CSV from Excel loads in GUI and CLI, and the bundle launches on a clean Windows machine (with P5-01).
 
 ---
 
@@ -182,10 +192,18 @@ Parked until Phases 1–3 are done. Each must still pass the three philosophy te
 
 ---
 
-## Open decisions
+## Decisions
 
-| ID | Question | Proposed answer |
-|----|----------|-----------------|
+Accepted by the project lead on 2026-12-12.
+
+| ID | Question | Decision |
+|----|----------|----------|
+| P1-08 | Final model lineup; keep XGBoost? | Six models listed in P1-08. XGBoost leaves the lineup for new runs; the package stays installed so earlier saved XGBoost runs still load. Removing the dependency is reviewed under P5-03. |
+| P2-14 | Partial page updates | htmx, vendored |
+| P2-15 | Interactive chart library | Plotly.js, vendored for offline use |
+| P4-02 | Boston housing | Replace as the default sample; keep only as an optional "question your inputs" lesson |
+
+----|----------|-----------------|
 | P1-08 | Final model lineup; keep XGBoost? | Six models listed in P1-08; drop XGBoost (same accuracy as HGB here, one fewer dependency) unless users ask for it by name |
 | P2-14 | Partial page updates | htmx, vendored |
 | P2-15 | Interactive chart library | Plotly.js, vendored for offline use |
