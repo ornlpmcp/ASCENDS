@@ -40,6 +40,7 @@ from ascends.core.evaluation import (
     resolve_seed,
 )
 from ascends.utils.validation import task_code
+from ascends.core.compare import compare_models, comparison_advice
 from ascends.core.interpret import FLEXIBLE_MODELS, explain_metrics
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
@@ -61,6 +62,7 @@ from ascends.gui_messages import (
     stratify_disabled_message,
 )
 from ascends.gui_plotting import (
+    save_comparison_plot,
     save_confusion_plot,
     save_learning_curve_plot,
     save_parity_plot,
@@ -327,7 +329,13 @@ def create_train_run_router(
             return templates.TemplateResponse("train.html", ctx)
 
         # Plots from an earlier model in this workspace would mislabel the report.
-        for stale in ("residuals.png", "learning_curve.png", "parity.png", "confusion.png"):
+        for stale in (
+            "residuals.png",
+            "learning_curve.png",
+            "parity.png",
+            "confusion.png",
+            "model_comparison.png",
+        ):
             (static_dir / "workspace" / ws_id / "train" / stale).unlink(missing_ok=True)
 
         if task == "r":
@@ -445,6 +453,8 @@ def create_train_run_router(
             "display": {key: ctx[key] for key in RESULT_DISPLAY_KEYS if key in ctx},
             "X_train": X_train,
             "y_train": y_train,
+            "X_test": X_test,
+            "y_test": y_test,
             "seed": seed_val,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "n_train": len(X_train),
@@ -455,9 +465,8 @@ def create_train_run_router(
         ctx["saved_runs"] = list_saved_runs()
         return templates.TemplateResponse("train.html", ctx)
 
-    @router.post("/train/learning-curve", response_class=HTMLResponse)
-    async def train_learning_curve(request: Request, ws_id: str = Form(...)) -> HTMLResponse:
-        """Answer "would more experiments help?" for the last trained model."""
+    def _result_context(request: Request, ws_id: str) -> tuple[dict[str, Any], Any]:
+        """Context for an action on the last trained model, with its result panel restored."""
         mf = load_manifest(ws_id) or {}
         ctx: dict[str, Any] = {
             "request": request,
@@ -471,11 +480,18 @@ def create_train_run_router(
             "saved_runs": list_saved_runs(),
         }
         rec = last_train.get(ws_id)
+        if rec:
+            ctx.update(rec.get("display") or {})
+            ctx["train_params"] = rec.get("params", ctx["train_params"])
+        return ctx, rec
+
+    @router.post("/train/learning-curve", response_class=HTMLResponse)
+    async def train_learning_curve(request: Request, ws_id: str = Form(...)) -> HTMLResponse:
+        """Answer "would more experiments help?" for the last trained model."""
+        ctx, rec = _result_context(request, ws_id)
         if not rec or rec.get("X_train") is None:
             ctx["train_error"] = "Train a model first, then check whether more experiments would help."
             return templates.TemplateResponse("train.html", ctx)
-        ctx.update(rec.get("display") or {})
-        ctx["train_params"] = rec.get("params", ctx["train_params"])
         try:
             curve = learning_curve_summary(
                 rec["estimator"],
@@ -495,6 +511,36 @@ def create_train_run_router(
             )
         except Exception as e:
             ctx["train_error"] = f"Learning curve failed: {friendly_error(e, 'train')}"
+        return templates.TemplateResponse("train.html", ctx)
+
+    @router.post("/train/compare", response_class=HTMLResponse)
+    async def train_compare(request: Request, ws_id: str = Form(...)) -> HTMLResponse:
+        """Train every lineup model on the same split as the last model."""
+        ctx, rec = _result_context(request, ws_id)
+        if not rec or rec.get("X_test") is None:
+            ctx["train_error"] = "Train a model first; the comparison reuses its train/test split."
+            return templates.TemplateResponse("train.html", ctx)
+        try:
+            result = compare_models(
+                rec["X_train"],
+                rec["y_train"],
+                rec["X_test"],
+                rec["y_test"],
+                rec["params"].get("task", "r"),
+                seed=rec.get("seed", DEFAULT_SEED),
+            )
+            comparison = {
+                "primary": result["primary"],
+                "rows": result["rows"],
+                "baseline": result["baseline"],
+                "advice": comparison_advice(result),
+                "img_url": save_comparison_plot(static_dir, ws_id, result),
+                "current": rec["params"].get("model"),
+            }
+            ctx["comparison"] = comparison
+            rec.setdefault("display", {})["comparison"] = comparison
+        except Exception as e:
+            ctx["train_error"] = f"Model comparison failed: {friendly_error(e, 'train')}"
         return templates.TemplateResponse("train.html", ctx)
 
     return router

@@ -229,3 +229,31 @@ def feature_target_png(df: pd.DataFrame, feature: str, target: str, task: str = 
     fig.savefig(buf, format="png", bbox_inches="tight")
     plt.close(fig)
     return buf.getvalue()
+
+
+def save_comparison_plot(static_dir: Path, ws_id: str, result: dict[str, Any]) -> str:
+    """Bar chart of each model's test score, CV error bars, and the baseline."""
+    out_png = train_img_dir(static_dir, ws_id) / "model_comparison.png"
+    primary = result["primary"]
+    rows = [r for r in result["rows"] if "error" not in r][::-1]
+    labels = [r["label"] for r in rows]
+    values = [r[primary] for r in rows]
+    errs = [r.get("cv_std", 0.0) for r in rows]
+    name = "R²" if primary == "r2" else "F1"
+
+    fig, ax = plt.subplots(figsize=(8.0, 0.55 * len(rows) + 1.6), dpi=200)
+    ax.barh(labels, values, xerr=errs, color="#0f766e", alpha=0.85, capsize=3)
+    base = result["baseline"].get(primary)
+    if base is not None:
+        ax.axvline(base, linestyle="--", color="#b45309", linewidth=1.2, label=f"Baseline ({base:.2f})")
+        ax.legend(loc="lower right", frameon=True)
+    for i, v in enumerate(values):
+        ax.text(v, i, f" {v:.3f}", va="center", fontsize=9)
+    ax.set_xlabel(f"Test {name} (bars: ± CV std on training rows)")
+    ax.set_title("Same rows, same split: which model fits best?")
+    ax.set_xlim(min(0.0, min(values + [base or 0.0])) - 0.05, 1.05)
+    ax.grid(axis="x", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(out_png, bbox_inches="tight")
+    plt.close(fig)
+    return f"/static/workspace/{ws_id}/train/model_comparison.png?ts={int(time.time())}"

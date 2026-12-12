@@ -1,0 +1,41 @@
+{# Every lineup model on the same train/test split. #}
+{% set p = comparison.primary %}
+<div class="subcard">
+  <strong>Model comparison</strong>
+  <table class="table table-compact mt-2 compare-table">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Test {{ 'R²' if p == 'r2' else 'F1' }}</th>
+        <th>{{ 'MAE' if p == 'r2' else 'Accuracy' }}</th>
+        <th>CV on training rows</th>
+        <th>Verdict</th>
+        <th>Time</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in comparison.rows %}
+        <tr class="{{ 'compare-current' if r.model == comparison.current }}">
+          <td>{{ r.label }}{% if r.model == comparison.current %} <small class="muted">(trained above)</small>{% endif %}</td>
+          {% if r.error %}
+            <td colspan="5" class="muted">Could not train: {{ r.error }}</td>
+          {% else %}
+            <td>{{ "%.3f"|format(r[p]) }}</td>
+            <td>{{ ("%.3g"|format(r['mae'])) if p == 'r2' else ("%.3f"|format(r['accuracy'])) }}</td>
+            <td>{% if r.cv_mean is defined %}{{ "%.3f"|format(r.cv_mean) }} ± {{ "%.3f"|format(r.cv_std) }}{% else %}—{% endif %}</td>
+            <td>{% if r.verdict %}<span class="metric-badge metric-badge-{{ {'good': 'strong', 'caution': 'caution', 'poor': 'weak'}[r.verdict.tone] }}">{{ r.verdict.label }}</span>{% endif %}</td>
+            <td>{{ "%.1f"|format(r.seconds) }} s</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      <tr class="metric-baseline">
+        <td>Baseline</td>
+        <td>{{ "%.3f"|format(comparison.baseline[p]) }}</td>
+        <td>{{ ("%.3g"|format(comparison.baseline['mae'])) if p == 'r2' else ("%.3f"|format(comparison.baseline['accuracy'])) }}</td>
+        <td colspan="3" class="muted">{{ 'always predict the training mean' if p == 'r2' else 'always predict the most common class' }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="notice notice-info mt-2">{{ comparison.advice }}</div>
+  <div class="plot-box mt-2"><img src="{{ comparison.img_url }}" alt="Model comparison chart"></div>
+</div>

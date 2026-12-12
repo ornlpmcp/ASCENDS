@@ -82,3 +82,34 @@ def test_scatter_png_for_regression_and_classification() -> None:
     assert feature_target_png(boston, "lstat", "medv", "r")[:4] == b"\x89PNG"
     iris = pd.read_csv(EXAMPLES / "iris.csv")
     assert feature_target_png(iris, iris.columns[0], "Name", "c")[:4] == b"\x89PNG"
+
+
+def test_model_comparison_ranks_models_on_one_split() -> None:
+    from sklearn.model_selection import train_test_split
+
+    from ascends.core.compare import compare_models, comparison_advice
+
+    df = pd.read_csv(EXAMPLES / "iris.csv")
+    train, test = train_test_split(df, test_size=0.2, random_state=42, stratify=df["Name"])
+    result = compare_models(
+        train.drop(columns=["Name"]), train["Name"], test.drop(columns=["Name"]), test["Name"], "c"
+    )
+    assert [r["model"] for r in result["rows"]] != []
+    assert {r["model"] for r in result["rows"]} == {"rf", "linear", "hgb", "knn"}
+    f1s = [r["f1"] for r in result["rows"]]
+    assert f1s == sorted(f1s, reverse=True)
+    assert result["baseline"]["f1"] < f1s[-1]
+    assert comparison_advice(result)
+
+
+def test_cli_compare_prints_a_table() -> None:
+    from typer.testing import CliRunner
+
+    from ascends.cli import app
+
+    out = CliRunner().invoke(
+        app, ["compare", "--csv", str(EXAMPLES / "BostonHousing.csv"), "--target", "medv",
+              "--models", "rf,ridge"],
+    )
+    assert out.exit_code == 0, out.output
+    assert "Random forest" in out.output and "Ridge" in out.output and "Baseline" in out.output

@@ -255,6 +255,17 @@
                     </form>
                   {% endif %}
                 </div>
+                <div class="model-compare mt-2">
+                  {% if comparison %}
+                    {% include "_model_comparison.html" %}
+                  {% else %}
+                    <form action="/train/compare" method="post" class="form-row">
+                      <input type="hidden" name="ws_id" value="{{ ws_id }}">
+                      <button class="btn btn-sm" type="submit">Compare all models</button>
+                      <small class="muted">Same rows, same split, every model in the lineup.</small>
+                    </form>
+                  {% endif %}
+                </div>
               {% endif %}
               {% if plot_guidance %}
                 <div class="notice notice-info">{{ plot_guidance }}</div>

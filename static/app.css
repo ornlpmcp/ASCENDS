@@ -510,6 +510,7 @@ nav a:hover { color:var(--accent); }
 .shap-direction-up::before { content: "▲ "; color: var(--color-success-fg); }
 .shap-direction-down::before { content: "▼ "; color: var(--color-error-fg); }
 .shap-direction-mixed::before { content: "◆ "; color: var(--color-warning-fg); }
+.compare-current td { background: var(--color-primary-50, #f0fdfa); font-weight: 600; }
 .placeholder-pad { padding: 10px; }
 .input, .select {
   padding: 6px 8px;
