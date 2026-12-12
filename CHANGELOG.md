@@ -4,6 +4,11 @@
 
 ### Added
 
+- Four step pages that follow the experiment loop: 1 Explore, 2 Train, 3 Understand (new), 4 Plan next. Each opens with the question it answers.
+- Understand page: verdict and metric meanings, feature effects with direction ("higher X pushes the prediction up"), learning curve ("would more experiments help?"), and a comparison of every model on the same split.
+- `ascends compare` runs the same model comparison from the CLI.
+- Explore: pick any input to see it plotted against the target.
+- Train: residual plot next to the parity plot, and a short explanation under every setting.
 - New philosophy and home page: practice datasets with a question to answer, an experiment-loop diagram, and a checklist for bringing your own data.
 - Every result is compared with a baseline (always predict the training mean, or the most common class) in the GUI, CLI, metrics.csv, and the report.
 - Data check on the Train page: missing values, ID-like, constant and text inputs, rare extreme values, duplicate rows, too few rows per input, class imbalance, and targets that look like the wrong task.
@@ -12,6 +17,10 @@
 
 ### Changed
 
+- One verdict scale (Worse than baseline / Weak / Moderate / Good / Very good / Suspiciously perfect) on the Train page, Understand page, report, and CLI.
+- Train reads top to bottom (data → settings → result) instead of four side-by-side panels, and shows the last result when you come back.
+- Multi-class SHAP plots show every class instead of only the first.
+- Explore shows the file name instead of the full path.
 - Model lineup: random forest, linear/logistic, ridge (auto-tuned), gradient boosting, Gaussian process, and k-nearest neighbors. Lasso, elastic net, SVR, and XGBoost leave the menu but old saved runs still load; the CLI warns when one is used.
 - GUI and CLI share one cross-validation policy (5 folds on training rows, stratified for classification) and default seed 42, so the same data gives the same numbers in both.
 - Correlation scores come from one core implementation shared by the GUI and CLI; mutual information is now repeatable.
@@ -20,6 +29,8 @@
 
 ### Fixed
 
+- Running SHAP dropped parts of the training result from the page; a retrained model could show the previous model's SHAP plot.
+- The "reset selections?" confirmation on Explore never appeared (blocked by the Content-Security-Policy).
 - Report insights were dropped when metric names were upper-case, and good results such as "no significant overfitting" were flagged as warnings.
 - Iris got no cross-validation in the GUI.
 - Confusion matrices for single-class test splits warned and could mislabel axes.
