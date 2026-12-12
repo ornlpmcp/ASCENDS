@@ -123,28 +123,71 @@ def _add_workflow_context(ctx: Dict[str, Any]) -> None:
 templates.context_enricher = _add_workflow_context
 
 
-def _available_samples() -> list[dict[str, str]]:
-    samples = [
+_SAMPLE_SHAPES: Dict[str, tuple[int, int]] = {}
+
+
+def _sample_shape(path: Path) -> tuple[int, int]:
+    """Return (rows, columns) for a bundled sample CSV, cached per path."""
+    key = str(path)
+    if key not in _SAMPLE_SHAPES:
+        df = pd.read_csv(path)
+        _SAMPLE_SHAPES[key] = (int(df.shape[0]), int(df.shape[1]))
+    return _SAMPLE_SHAPES[key]
+
+
+def _available_samples() -> list[dict[str, Any]]:
+    """Bundled practice datasets shown on the Home page, most experiment-like first."""
+    samples: list[dict[str, Any]] = [
+        {
+            "kind": "fatigue",
+            "label": "Start with Steel Fatigue Data",
+            "title": "Steel fatigue strength",
+            "domain": "Materials",
+            "task_label": "Regression",
+            "path": BASE_DIR / "examples" / "fatigue.csv",
+            "target": "Fatigue",
+            "task": "r",
+            "question": "Which composition and heat-treatment variables control fatigue strength?",
+            "learn": "A real lab-style dataset. Compare a linear model with tree models, "
+            "then score 50 untested candidate steels in Predict.",
+        },
         {
             "kind": "regression",
             "label": "Start with Sample Regression Data",
+            "title": "Boston housing",
+            "domain": "Classic",
+            "task_label": "Regression",
             "path": BASE_DIR / "examples" / "BostonHousing.csv",
             "target": "medv",
             "task": "r",
+            "question": "Can neighborhood statistics predict median home value?",
+            "learn": "A classic teaching set. Watch the train/test gap appear. "
+            "Note: column b is a racially derived variable; question what your inputs mean.",
         },
         {
             "kind": "classification",
             "label": "Start with Sample Classification Data",
+            "title": "Iris flowers",
+            "domain": "Classic",
+            "task_label": "Classification",
             "path": BASE_DIR / "examples" / "iris.csv",
             "target": "Name",
             "task": "c",
+            "question": "Can four measurements tell three species apart?",
+            "learn": "Your first classifier and confusion matrix. Almost every model does well "
+            "here, which is a lesson in itself.",
         },
     ]
-    return [
-        {**sample, "path": str(sample["path"])}
-        for sample in samples
-        if Path(sample["path"]).exists()
-    ]
+    available: list[dict[str, Any]] = []
+    for sample in samples:
+        path = Path(sample["path"])
+        if not path.exists():
+            continue
+        rows, columns = _sample_shape(path)
+        available.append(
+            {**sample, "path": str(path), "rows": rows, "n_inputs": columns - 1}
+        )
+    return available
 
 
 @app.get("/favicon.ico")
@@ -166,7 +209,10 @@ def health() -> Dict[str, Any]:
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse("home.html", {"request": request, "sample_data": _available_samples()})
+    return templates.TemplateResponse(
+        "home.html",
+        {"request": request, "sample_data": _available_samples(), "app_version": APP_VERSION},
+    )
 
 
 @app.post("/sample/start")
