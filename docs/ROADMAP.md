@@ -1,6 +1,6 @@
 # ASCENDS Roadmap
 
-> Last updated: 2026-12-12 (v0.9.0)
+> Last updated: 2026-12-12 (v0.9.0). This file is the single checklist for planned work; `docs/TODO.md` points here.
 
 ## Design Philosophy
 
@@ -18,79 +18,190 @@ Every feature must pass at least one of these tests, and must not work against a
 
 ---
 
-## Next — Experiment Loop Overhaul
+## How to read this roadmap
 
-> Direction set 2026-12-12. Detailed scope is still to be agreed; items below are the candidate list from the learner-perspective review.
+- Work is grouped into **phases** that follow the experiment loop. Finish a phase before starting the next unless an item says otherwise.
+- Each item has an ID (`P1-03`) so commits, PRs, and notes can refer to it.
+- **Done when** states the check that closes the item.
+- Items marked **Decision** need a choice from the project lead before work starts; see [Open decisions](#open-decisions).
+- Every phase ends with: tests pass (`uv run pytest -q`), lint passes (`uv run ruff check .`), saved runs from earlier versions still load, and `CHANGELOG.md` is updated.
 
-- [ ] **Curated model lineup** — Replace near-duplicate options with a short, explainable set; each model gets a one-line "when to use" note; hide models that do not apply to the selected task
-- [ ] **Baseline everywhere** — Show a mean / majority-class baseline next to every metric
-- [ ] **Uncertainty-aware models** — Add a model that reports prediction uncertainty (e.g. Gaussian process) so the user can see where the model is unsure
-- [ ] **Next-experiment suggestions** — Rank candidate conditions by predicted value and by uncertainty (exploit vs. explore), starting from the existing Predict step
-- [ ] **One interpretation source** — Merge the GUI and report interpretation rules so the same run gets the same verdict everywhere
-- [ ] **Learning datasets with data cards** — Promote the steel fatigue example, document every sample's columns, units, source, and "what you can learn from it"
-- [ ] **Guided exercises** — Short in-app missions and `tutorials/` walkthroughs (first model, overfitting on purpose, questioning SHAP)
-
----
-
-## v0.4.x — Stability & UX
-
-- [x] **Run Report** — Auto-generate `runs/<name>/report.html` on Save Model; add Report button in ML Models panel `v0.4.1 · 2026-04-11`
-  - Includes: metrics, parity/confusion plots, SHAP importance, rule-based interpretation text
-  - Interpretation module: `ascends/core/interpret.py` — scenario-based rules for R², MAE, overfitting, F1, class imbalance, etc.
-- [x] **Loading spinner** — Show progress indicator during Train / SHAP / Correlation runs `v0.4.2 · 2026-04-11`
-- [x] **Prediction feature alignment fix** — Align prediction CSVs to saved training feature order and add regression coverage `v0.4.3 · 2026-05-05`
-- [x] **Dependency security refresh** — Update vulnerable locked dependencies with minimal churn and preserve Starlette template compatibility `v0.4.3 · 2026-05-05`
-- [ ] **Data quality diagnostics** — Auto-detect missing values, outliers, class imbalance; surface warnings before training
-- [ ] **Feature alignment warning** — Warn user when prediction data has different features than training (`data.py:align_to_features`)
-- [ ] **SHAP multi-class fix** — Average absolute SHAP values across classes for multi-class classification (`explain.py:save_default_shap_plot`)
-- [ ] **Broad exception handling cleanup** — Replace `except Exception: pass` with `logger.warning()` throughout
+| Phase | Theme | Status |
+|-------|-------|--------|
+| 0 | Direction and landing page | Done |
+| 1 | Trustworthy foundations: bugs, model lineup, baselines | Next |
+| 2 | Understand: one interpretation, better visuals, consistent UI | Planned |
+| 3 | Plan next: uncertainty and next-experiment suggestions | Planned |
+| 4 | Learn by doing: datasets, data cards, guided exercises | Planned |
+| 5 | Ship: packaging, size, cleanup | Planned |
+| — | Later / backlog | Parked |
 
 ---
 
-## v0.5.0 — Architecture Cleanup & Portable Release
+## Phase 0 — Direction and landing page `Done`
 
-> GUI route splitting and first-pass self-contained Windows/macOS bundle work were completed in v0.5.0. Remaining work should focus on shared domain logic, typing, and real-machine release validation.
-
-- [x] **Split `ascends_server.py`** — Move correlation / train / predict flows into separate router files `v0.5.0 · 2026-05-06`
-- [x] **Move plotting/run-registry helpers** — Move GUI plotting and saved-run registry helpers out of `ascends_server.py` `v0.5.0 · 2026-05-06`
-- [x] **Self-contained Windows/macOS bundles** — Build release launchers around bundled Python, not target-machine Python/uv `v0.5.0 · 2026-05-06`
-- [x] **macOS double-click launcher** — Generate `launch_gui.command` for Finder startup `v0.5.0 · 2026-05-06`
-- [x] **SHAP beeswarm default** — Make the SHAP beeswarm the default GUI explanation view when Tree SHAP is available `v0.5.0 · 2026-05-06`
-- [ ] **Promote correlation domain logic** — Move correlation computation from GUI router into `ascends/core/correlation.py` and share with CLI
-- [ ] **Unify `task` representation** — Consistently apply `canonicalize_task()` at all entry points (server + CLI)
-- [ ] **App factory cleanup** — Convert `ascends_server.py` wiring into a cleaner app-factory pattern if needed for tests/packaging
+- [x] **P0-01 Philosophy** — New motto and experiment loop in README and this roadmap `2026-12-12`
+- [x] **P0-02 Home page redesign** — Hero with motto and loop diagram, four-step loop overview, practice dataset cards, "bring your own data" guide `2026-12-12`
+- [x] **P0-03 Steel fatigue sample starter** — Fatigue dataset available from Home as the recommended sample `2026-12-12`
 
 ---
 
-## v0.6.0 — Model Insight
+## Phase 1 — Trustworthy foundations `Next`
 
-- [ ] **Baseline comparison** — Show performance vs. dummy model (mean prediction) to give context
-- [ ] **Model comparison view** — Side-by-side view of multiple runs in `runs/`
-- [ ] **Hyperparameter tuning** — Currently a placeholder; Optuna integration (keep UI simple — one "Tune" button)
-- [ ] **Packaging follow-up** — Validate Windows/macOS bundles on clean machines and document Gatekeeper/SmartScreen expectations
+Goal: every number the user sees is correct, consistent between GUI, CLI, and report, and shown next to a baseline. Nothing new is taught on top of numbers we cannot trust.
+
+### 1A. Bugs found in the learner review
+
+- [ ] **P1-01 Report interpretation drops metric insights** — GUI stores metrics as `R2`/`MAE`/`Accuracy`; `ascends/core/interpret.py` looks up `r2`/`mae`/`accuracy`, so R², overfitting, and MAE notes never appear in the report. Classification reports also never receive `class_counts`.
+  - Done when: a Boston RF report shows R², train/test gap, and MAE notes; an imbalanced classification report shows the imbalance note; a regression test covers both.
+- [ ] **P1-02 XGBoost classification fails on text labels** — `XGBClassifier` rejects string classes (e.g. Iris `Name`) in GUI and CLI.
+  - Done when: XGB (or its replacement, see P1-08) trains on Iris from both GUI and CLI, and predictions come back as the original labels.
+- [ ] **P1-03 SVR is misconfigured** — Target is not scaled and `C` is fixed, so SVR scores R² 0.62 on fatigue while linear scores 0.97.
+  - Done when: SVR is either fixed (scaled target, sensible defaults) or removed by P1-08.
+- [ ] **P1-04 CV rules differ between GUI and CLI** — GUI runs 3-fold CV only at ≥300 rows (Iris gets none); CLI runs 5-fold at ≥10 rows and never prints the result.
+  - Done when: one shared CV policy in `core`, used by GUI and CLI, CLI prints CV mean ± std, and small datasets get CV whenever folds are valid.
+- [ ] **P1-05 Seed default differs** — GUI defaults to seed 42, CLI to a time-based seed, so README commands do not reproduce GUI numbers.
+  - Done when: both default to the same fixed seed; time-based seeding stays opt-in.
+- [ ] **P1-06 Overfitting rule always fires for random forests** — Train R² ≈ 0.98 is normal for RF, so the gap rule labels almost every RF run as overfitting.
+  - Done when: the overfitting verdict uses CV vs. test (or model-aware thresholds) and an RF run with good CV is not flagged.
+- [ ] **P1-07 Classification shows regression-only models** — SVR, Lasso, and ElasticNet appear in the model list when Classification is selected.
+  - Done when: the model list depends on the selected task.
+
+### 1B. Model lineup
+
+- [ ] **P1-08 Curated model lineup** **Decision** — Today four linear options give identical results (R² 0.720 on Boston, 0.965 on fatigue) and three tree ensembles overlap. Proposed set:
+
+  | Model | Role for the learner |
+  |-------|----------------------|
+  | Linear / Logistic | Interpretable reference; "is the relationship simple?" |
+  | Ridge (alpha chosen by CV) | Many correlated inputs, small data |
+  | Random forest | First choice, little tuning |
+  | Gradient boosting (HGB) | Best accuracy on larger tables |
+  | Gaussian process (regression) | Small data, gives uncertainty (needed for Phase 3) |
+  | k-nearest neighbors | Teaching contrast: "similar experiments give similar results" |
+
+  - Done when: the GUI and CLI expose only the agreed set; each model has a one-line "when to use" note in the UI; old model names in saved runs still load and predict.
+- [ ] **P1-09 Scale inputs where the model needs it** — Logistic regression runs without scaling; scaled pipelines should be consistent across linear, KNN, GP.
+- [ ] **P1-10 Drop RidgeClassifier** — No `predict_proba`, so no ROC-AUC; lowest accuracy on Iris (0.83). Covered by P1-08 unless kept on purpose.
+
+### 1C. Baselines and data checks
+
+- [ ] **P1-11 Baseline everywhere** — Show a "predict the mean" (regression) or "predict the most common class" (classification) score next to every metric in Train, the report, and the CLI.
+- [ ] **P1-12 Data quality diagnostics before training** — Detect missing values, outliers, constant or ID-like columns, and class imbalance; show warnings before the Train button. *(carried over from v0.4.x)*
+- [ ] **P1-13 Feature alignment warning in Predict** — Warn when prediction data has missing or extra columns compared with training (`data.py:align_to_features`). *(carried over from v0.4.x)*
+- [ ] **P1-14 Fix `iris_test.csv`** — All 12 rows are copies of training rows, which suggests a perfect score on "new" data. Replace with held-out rows or label it as a demo file.
+
+### 1D. Code health needed by later phases
+
+- [ ] **P1-15 Promote correlation logic to `core`** — Move computation out of `gui_correlation_routes.py` and share it with the CLI. *(carried over from v0.5.0 / TODO)*
+- [ ] **P1-16 Unify task representation** — Apply `canonicalize_task()` at every entry point (server and CLI). *(carried over from v0.5.0)*
+- [ ] **P1-17 Replace silent exception handling** — 27 bare `except Exception:` blocks; log a warning instead of passing silently. *(carried over from v0.4.x)*
+- [ ] **P1-18 Confusion matrix label warning** — Pass the full label set so single-class test splits do not warn (seen in `test_split_cv_reliability.py`).
 
 ---
 
-## v0.7.0 — Workflow Expansion
+## Phase 2 — Understand `Planned`
 
-> Features here must clear the design philosophy bar before implementation.
+Goal: the user can tell whether to trust the model and why it predicts what it predicts, with the same verdict on every screen.
 
-- [ ] **Time-series support** — Time-based split already exists in core; expose in GUI
-- [ ] **Classification CLI `--with-proba`** — Output probability columns when model supports `predict_proba`
-- [ ] **LLM interpretation (optional)** — Claude API integration for richer interpretation; offline rule-based fallback must remain the default
-- [ ] **Frontend modernization** — Incremental TypeScript + Tailwind adoption (no Next.js)
+### 2A. One interpretation
+
+- [ ] **P2-01 Single interpretation source** — Merge `ascends/gui_interpretation.py` and `ascends/core/interpret.py`. Today the Train screen calls R² ≥ 0.8 "Strong" while the report calls 0.7–0.9 "Good".
+  - Done when: one module and one set of thresholds; Train screen, report, and CLI print the same verdict for the same run.
+- [ ] **P2-02 Plain-language metric explanations** — Each metric shows what it means, its unit, and how it compares with the baseline (P1-11).
+- [ ] **P2-03 SHAP direction, not just size** — Explain "higher X pushes the prediction up/down", not only a 6-digit importance number.
+- [ ] **P2-04 SHAP multi-class fix** — Average absolute SHAP values across classes for multi-class classification (`explain.py:save_default_shap_plot`). *(carried over from v0.4.x)*
+
+### 2B. Visuals that teach
+
+- [ ] **P2-05 Feature vs. target scatter in Explore** — Click a feature to see its scatter plot with the target, so Pearson vs. MI differences become visible.
+- [ ] **P2-06 Residual plot** — Residuals vs. predicted value next to the parity plot.
+- [ ] **P2-07 Learning curve** — Score vs. number of training rows: "would more experiments help?"
+- [ ] **P2-08 Model comparison** — Run several models on the same split and show one table and one chart; later, compare saved runs side by side. *(model comparison view carried over from v0.6.0)*
+
+### 2C. Consistent UI
+
+- [ ] **P2-09 Rename steps to the loop** — Tabs and page titles become Explore / Train / Understand / Plan next to match Home.
+- [ ] **P2-10 Apply the Home visual language to every page** — Same type scale, colors, buttons, and card style on Correlation, Train, Predict, and report. *(UI refresh pass carried over from TODO)*
+- [ ] **P2-11 Train page reads top to bottom** — Replace the four side-by-side panels with setup → result → explanation order.
+- [ ] **P2-12 Tooltips for setup choices** — Test size, seed, and "Resample each run" explain what they do and why they matter.
+- [ ] **P2-13 Hide absolute file paths** — Correlation shows `/Users/...` for the loaded file; show the file name only.
+
+### 2D. Front-end stack (supports 2B and 2C)
+
+- [ ] **P2-14 Partial page updates with htmx** **Decision** — Vendor htmx (no build step, works with Jinja and the current CSP) so changing a model or a setting does not reload the whole page. *(replaces "Frontend modernization: TypeScript + Tailwind")*
+- [ ] **P2-15 Interactive charts** **Decision** — Vendor an offline chart library (e.g. Plotly.js) for hover and click on parity, scatter, and SHAP plots; keep matplotlib for report and PNG export.
 
 ---
 
-## Completed
+## Phase 3 — Plan next `Planned`
 
-- [x] Remove duplicate matplotlib import `v0.4.0 · 2026-04-11`
-- [x] Add 50 MB upload size limit `v0.4.0 · 2026-04-11`
-- [x] Fix path traversal vulnerability (`/predict/download`) `v0.4.0 · 2026-04-11`
-- [x] Remove duplicate top_k parsing block (was overwriting corr settings) `v0.4.0 · 2026-04-11`
-- [x] Remove unreachable code after FileResponse return `v0.4.0 · 2026-04-11`
-- [x] Remove duplicate `_unique_preserve()` definition `v0.4.0 · 2026-04-11`
-- [x] Fix TOCTOU race condition in `_unique_run_name` `v0.4.0 · 2026-04-11`
-- [x] Cap `LAST_TRAIN` cache at 20 entries `v0.4.0 · 2026-04-11`
-- [x] SHAP dual-view (ASCENDS bar / default beeswarm) `v0.4.0 · 2026-04-11`
-- [x] Classification GUI support `v0.4.0 · 2026-04-11`
+Goal: a trained model helps the user choose the next experiment.
+
+- [ ] **P3-01 Uncertainty in predictions** — Gaussian process (from P1-08) returns mean ± standard deviation; random forest can report spread across trees.
+  - Done when: Predict shows an uncertainty column for models that support it and says so plainly for models that do not.
+- [ ] **P3-02 Rank candidate conditions** — In Predict, sort candidates by predicted value (exploit) and by uncertainty (explore), with a short explanation of the trade-off.
+- [ ] **P3-03 Candidate demo with fatigue** — Use `examples/fatigue_inputs_sample50.csv` as the worked example: train on fatigue, score 50 untested steels, pick the next three to test.
+- [ ] **P3-04 Out-of-range warning** — Flag candidate rows outside the training range of any input ("the model is guessing here").
+- [ ] **P3-05 Probability output for classification** — Show class probabilities in GUI Predict and add `--with-proba` to the CLI when the model supports `predict_proba`. *(carried over from v0.7.0 / TODO)*
+- [ ] **P3-06 Generate candidates** — Optional: build a candidate grid or random sample from input ranges the user sets, instead of requiring a prepared CSV.
+
+---
+
+## Phase 4 — Learn by doing `Planned`
+
+Goal: a student can learn the loop without a teacher in the room.
+
+- [ ] **P4-01 Data cards** — For each bundled dataset: source, license, column meanings and units, target, and "what you can learn from it". Shown in the GUI and stored next to the CSV.
+- [ ] **P4-02 Boston housing decision** **Decision** — Replace with a dataset without the racially derived `b` column (e.g. California housing), or keep it as an explicit lesson on questioning inputs.
+- [ ] **P4-03 More engineering datasets** — Candidates: concrete compressive strength, airfoil self-noise, building energy efficiency, combined-cycle power plant. Check each license before bundling.
+- [ ] **P4-04 Imbalanced classification example** — An engineering pass/fail or defect dataset where accuracy is misleading and F1 matters.
+- [ ] **P4-05 In-app guided missions** — Short task cards, e.g. "train Linear on one input, then RF on all inputs — what changed?", "overfit on purpose", "question the top SHAP feature".
+- [ ] **P4-06 `tutorials/` walkthroughs** — Markdown walkthroughs that match the missions, usable in a lab course.
+
+---
+
+## Phase 5 — Ship `Planned`
+
+- [ ] **P5-01 Validate bundles on clean machines** — Double-click launch on clean Windows and macOS; document Gatekeeper and SmartScreen prompts. *(carried over from v0.6.0 / TODO)*
+- [ ] **P5-02 Beginner install and launch guide** — One page for Windows and macOS first-time users. *(carried over from TODO)*
+- [ ] **P5-03 Bundle size** — Set a compressed-size target; clean duplicate `dist` outputs; review heavy dependencies (numba + llvmlite pulled in by SHAP, about 130 MB; XGBoost if dropped in P1-08). *(carried over from TODO)*
+- [ ] **P5-04 Remove dead front-end experiments** — `/ui-lab`, `static/ts/`, `static/css/tw-poc.css`, `static/js/ui-lab.js`, and stub files `static/css/app.css`, `templates/index.html`, `templates/table.html`. *(closes the TypeScript + Tailwind PoC from TODO)*
+- [ ] **P5-05 App factory** — Convert `ascends_server.py` wiring into an app factory if tests or packaging need it. *(carried over from v0.5.0)*
+
+---
+
+## Later / backlog
+
+Parked until Phases 1–3 are done. Each must still pass the three philosophy tests.
+
+- [ ] **Hyperparameter tuning** — One "Tune" button; quick search first, Optuna only if needed. *(carried over from v0.6.0 / TODO)*
+- [ ] **Neural network option** — `MLPRegressor` / `MLPClassifier` as an opt-in model after comparing stability on small data. *(carried over from TODO)*
+- [ ] **Time-series split in GUI** — Time-based split already exists in core. *(carried over from v0.7.0)*
+- [ ] **Optional LLM interpretation** — Richer explanations via the Claude API; offline rule-based text stays the default. *(carried over from v0.7.0)*
+
+---
+
+## Open decisions
+
+| ID | Question | Proposed answer |
+|----|----------|-----------------|
+| P1-08 | Final model lineup; keep XGBoost? | Six models listed in P1-08; drop XGBoost (same accuracy as HGB here, one fewer dependency) unless users ask for it by name |
+| P2-14 | Partial page updates | htmx, vendored |
+| P2-15 | Interactive chart library | Plotly.js, vendored for offline use |
+| P4-02 | Boston housing | Replace as the default sample; keep only as an optional "question your inputs" lesson |
+
+---
+
+## Completed (history)
+
+- [x] Run report: auto-generated `report.html` with metrics, plots, SHAP, rule-based interpretation `v0.4.1 · 2026-04-11`
+- [x] Loading spinner for Train / SHAP / Correlation `v0.4.2 · 2026-04-11`
+- [x] Prediction feature alignment fix `v0.4.3 · 2026-05-05`
+- [x] Dependency security refresh `v0.4.3 · 2026-05-05`
+- [x] Split `ascends_server.py` into router files `v0.5.0 · 2026-05-06`
+- [x] Move plotting and run-registry helpers out of `ascends_server.py` `v0.5.0 · 2026-05-06`
+- [x] Self-contained Windows/macOS bundles and macOS double-click launcher `v0.5.0 · 2026-05-06`
+- [x] SHAP beeswarm as default GUI view `v0.5.0 · 2026-05-06`
+- [x] Classification GUI support, SHAP dual view, 50 MB upload limit, path traversal fix, `LAST_TRAIN` cache cap, assorted cleanup `v0.4.0 · 2026-04-11`
+- [x] Reliability release: artifact interoperability tests, CI, saved-run schema v2, shared model factory `v0.9.0 · 2026-07-15`
