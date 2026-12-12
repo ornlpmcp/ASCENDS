@@ -216,7 +216,7 @@ def _interpret_mae_relative(mae: float, target_range: float) -> Optional[str]:
 
 # Models that fit their training rows almost exactly by design. A large
 # train/test gap is expected for them; judge them by CV and test scores.
-FLEXIBLE_MODELS = {"rf", "hgb", "gp", "knn", "xgb", "random_forest", "xgboost"}
+FLEXIBLE_MODELS = {"rf", "hgb", "gp", "knn", "nn", "xgb", "random_forest", "xgboost"}
 
 
 def _flexible_fit_note(metric: str, train: float, test: float, cv_mean: float, cv_std: float, fmt: str) -> str:

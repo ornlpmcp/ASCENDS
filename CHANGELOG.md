@@ -4,6 +4,13 @@
 
 ### Added
 
+- Plan next ranks candidate conditions three ways: exploit (best predicted), explore (most uncertain), and balance (prediction + one standard deviation). A chart plots every candidate by prediction and uncertainty.
+- Uncertainty for Gaussian process (its standard deviation), random forest (spread across trees), and the neural-network ensemble; models without it say so.
+- Candidates outside the training range are flagged, in the GUI and as a CLI warning. Saved models now record each input's training range.
+- Class probabilities and a confidence column in Plan next; `ascends predict --with-proba` in the CLI. `--uncertainty` and `--goal` add spread, ranks, and the range check to the CSV.
+- Generate candidates inside ranges you choose (Latin hypercube or grid) instead of preparing a CSV.
+- "Try the fatigue example" in Plan next trains a fatigue model and scores 50 untested steels in one click.
+- Advanced mode on Train: a neural-network ensemble (`--model nn` in the CLI) with layers, width, learning rate, epochs, and ensemble size, a live loss curve while it trains, and a training/validation loss chart afterwards. Weights are saved as NumPy arrays, so a saved model predicts on any machine.
 - Interactive charts (Plotly.js 4.3.1, vendored for offline use): parity, residuals, Explore scatter, model comparison, and feature importance, with hover showing the data row. PNGs remain for reports.
 - Train and Understand actions update only the part of the page that changed (htmx 2.0.11, vendored), so the page no longer reloads and jumps to the top.
 - Four step pages that follow the experiment loop: 1 Explore, 2 Train, 3 Understand (new), 4 Plan next. Each opens with the question it answers.
@@ -31,6 +38,8 @@
 
 ### Fixed
 
+- Models trained from the CLI showed "—" for score and date in the saved-models list.
+- Training no longer blocks the server, so other pages respond while a model trains.
 - Browsers kept running old JavaScript and CSS after an update; static files now carry a version in their URL.
 - Saving a model removed the training result from the page.
 - `frame-ancestors` is now sent as an HTTP header (browsers ignore it in a `<meta>` tag).

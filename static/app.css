@@ -1013,3 +1013,32 @@ fieldset.field label { margin-right: var(--space-3); }
 .js-chart.chart-done { min-height: 380px; }
 .chart-ready .chart-fallback { display: none; }
 .chart-only:not(.chart-ready) { display: none; }
+
+/* Plan next */
+.plan-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
+.plan-form fieldset { border: 0; padding: 0; margin: 0; }
+.plan-form legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+.inline-choice { display: inline-flex; gap: 4px; align-items: center; margin-right: 12px; font-weight: 400; }
+.plan-demo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e5e7eb; }
+.plan-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0; }
+.plan-pick { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.plan-pick p { margin: 4px 0; font-size: 0.88rem; color: #4b5563; }
+.plan-pick-title { font-weight: 700; }
+.plan-pick-balance { border-color: #f59e0b; background: #fffbeb; }
+.plan-pick-rows { color: #111827 !important; }
+.chip-warn { background: #fef3c7; border-color: #f59e0b; }
+.plan-table tr.row-warn td { background: #fef2f2; }
+.plan-generate summary { cursor: pointer; font-weight: 600; }
+.gen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 16px; margin-top: 8px; }
+.gen-row { display: grid; grid-template-columns: 1fr 90px 90px; gap: 6px; align-items: center; }
+.gen-row input { width: 100%; }
+.gen-name small { color: #6b7280; }
+
+/* Advanced mode */
+.advanced-toggle { display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; font-weight: 600; }
+.nn-settings { border: 1px dashed #c7d2fe; border-radius: 10px; padding: 10px 12px; }
+.nn-settings legend { font-weight: 700; padding: 0 4px; }
+.nn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px; }
+.nn-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
+.nn-loss { margin-bottom: 12px; }
+.loading-live { width: 380px; max-width: 80vw; margin: 8px auto 0; background: #fff; border-radius: 8px; }

@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from joblib import dump
 
+from ascends.core.plan import input_ranges, integer_inputs
 from ascends.core.explain import importance_table_rows
 from ascends.core.interpret import explain_metrics, insight_level, interpret_run, overall_verdict
 from ascends.utils.validation import task_code
@@ -63,6 +64,9 @@ def _build_run_manifest(
     inputs = list(rec.get("inputs", []))
     test_size = params.get("test_size", 0.2)
     random_state = params.get("seed")
+    x_train = rec.get("X_train")
+    ranges = input_ranges(x_train) if x_train is not None else {}
+    whole = integer_inputs(x_train) if x_train is not None else []
     return {
         "schema_version": 2,
         "artifact_type": "estimator-only",
@@ -78,6 +82,9 @@ def _build_run_manifest(
         "target": rec.get("target"),
         "csv_path": rec.get("csv_path"),
         "ws_id": ws_id,
+        # Plan next warns when a candidate falls outside these (P3-04).
+        "input_ranges": ranges,
+        "integer_inputs": whole,
         "split": {
             "method": "random",
             "test_size": test_size,

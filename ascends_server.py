@@ -13,6 +13,7 @@ from urllib.parse import quote
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from ascends.core.nn_ensemble import ENGINE_LABELS, resolve_engine
 from ascends.gui_correlation_routes import create_correlation_router
 from ascends.gui_predict_routes import create_predict_router
 from ascends.gui_run_registry import (
@@ -91,6 +92,8 @@ class ASCENDSJinja2Templates(Jinja2Templates):
 
 templates = ASCENDSJinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals["model_lineup"] = lineup_for_display()
+# Which engine the neural-network ensemble would use on this machine.
+templates.env.globals["nn_engine_label"] = ENGINE_LABELS[resolve_engine("auto")]
 
 
 def _asset_url(path: str) -> str:

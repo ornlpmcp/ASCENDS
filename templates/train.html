@@ -119,12 +119,28 @@
                     data-label-r="{{ m.label }}"
                     data-label-c="{{ m.classification_label }}"
                     data-note="{{ m.when_to_use }}"
+                    {% if m.advanced %}data-advanced="1"{% endif %}
                     {% if current_task not in m.tasks %}hidden disabled{% endif %}
                     {% if current_model == m.key %}selected{% endif %}>{{ m.classification_label if current_task == 'c' else m.label }}</option>
           {% endfor %}
         </select>
         <small id="model-note" class="field-help model-note">{% for m in model_lineup %}{% if m.key == current_model %}{{ m.when_to_use }}{% endif %}{% endfor %}</small>
+        <label class="advanced-toggle"><input type="checkbox" id="advanced-mode" {% if current_model == 'nn' %}checked{% endif %}> Advanced mode</label>
+        <small class="field-help">Adds the neural-network ensemble and its settings. Start with the defaults.</small>
       </div>
+
+      {% set nn = (train_params.nn if train_params and train_params.nn else {}) %}
+      <fieldset class="field nn-settings" id="nn-settings" {% if current_model != 'nn' %}hidden{% endif %}>
+        <legend>Neural network ensemble</legend>
+        <div class="nn-grid">
+          <label>Hidden layers <input class="input" type="number" name="nn_layers" min="1" max="6" step="1" value="{{ nn.hidden_layers or 2 }}"></label>
+          <label>Width (neurons per layer) <input class="input" type="number" name="nn_width" min="4" max="512" step="4" value="{{ nn.width or 64 }}"></label>
+          <label>Learning rate <input class="input" type="number" name="nn_lr" min="0.00001" max="1" step="any" value="{{ nn.learning_rate or 0.001 }}"></label>
+          <label>Epochs <input class="input" type="number" name="nn_epochs" min="10" max="2000" step="10" value="{{ nn.epochs or 200 }}"></label>
+          <label>Networks in the ensemble <input class="input" type="number" name="nn_members" min="2" max="30" step="1" value="{{ nn.n_members or 10 }}"></label>
+        </div>
+        <small class="field-help">More layers, width, or epochs let the networks fit more detail and also overfit sooner: watch the validation loss. More networks give a steadier uncertainty but take longer. Engine: <strong>{{ nn_engine_label }}</strong>.</small>
+      </fieldset>
 
       <div class="field">
         <label for="train-test-size">Test size</label>
@@ -148,6 +164,7 @@
       </div>
     </form>
     <script src="{{ asset('js/train-model.js') }}" defer></script>
+    <script src="{{ asset('js/nn-live.js') }}" defer></script>
     <script src="{{ asset('vendor/plotly-basic-4.3.1.min.js') }}" defer></script>
     <script src="{{ asset('js/charts.js') }}" defer></script>
 
@@ -180,6 +197,12 @@
     {% if cv_summary_text %}<p class="cv-line">{{ cv_summary_text }}</p>{% endif %}
     {% if metric_explanations %}{% include "_metric_explanations.html" %}{% endif %}
 
+    {% if nn_info %}
+      <figure class="plot-box nn-loss">
+        <div class="js-chart" data-chart="loss" data-json='{{ nn_info|tojson }}'></div>
+        <figcaption>{{ nn_info.members }} networks × {{ nn_info.epochs }} epochs on <strong>{{ nn_info.engine }}</strong> in {{ nn_info.seconds }} s. Training loss should fall; if validation loss turns back up while training loss keeps falling, the networks are overfitting: use fewer epochs or a smaller width.</figcaption>
+      </figure>
+    {% endif %}
     <div class="plot-grid">
       <figure class="plot-box">
         {% if parity_chart %}

@@ -34,8 +34,9 @@ def test_lineup_is_task_specific() -> None:
 
 def test_every_lineup_model_has_guidance() -> None:
     rows = lineup_for_display()
-    assert {row["key"] for row in rows} == {"rf", "linear", "ridge", "hgb", "gp", "knn"}
+    assert {row["key"] for row in rows} == {"rf", "linear", "ridge", "hgb", "gp", "knn", "nn"}
     assert all(row["when_to_use"] for row in rows)
+    assert [row["key"] for row in rows if row["advanced"]] == ["nn"]
 
 
 @pytest.mark.parametrize("kind", ["rf", "linear", "ridge", "hgb", "gp", "knn"])

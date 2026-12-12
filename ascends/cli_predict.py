@@ -22,6 +22,16 @@ def predict(
         ..., "--csv", help="Feature CSV to score (headers case-insensitive)"
     ),
     out: Path = typer.Option(..., "--out", help="Directory to write predictions.csv"),
+    with_proba: bool = typer.Option(
+        False, "--with-proba", help="Classification: add a P(<class>) column per class and a confidence column."
+    ),
+    uncertainty: bool = typer.Option(
+        False,
+        "--uncertainty",
+        help="Regression: add prediction spread (GP, random forest, NN ensemble), "
+        "exploit/explore/balance ranks, and an outside_training_range column.",
+    ),
+    goal: str = typer.Option("max", "--goal", help="For ranking: max (higher is better) or min."),
 ):
     """
     Example:
@@ -78,7 +88,13 @@ def predict(
     Path(out).mkdir(parents=True, exist_ok=True)
     try:
         result = core_predict(
-            model_path=model_path, data=df, out_dir=out, run_dir=run_dir
+            model_path=model_path,
+            data=df,
+            out_dir=out,
+            run_dir=run_dir,
+            with_proba=with_proba,
+            uncertainty=uncertainty,
+            goal="min" if goal.lower() == "min" else "max",
         )
     except Exception as e:
         typer.secho(f"Prediction failed: {e}", err=True, fg=typer.colors.RED)
@@ -86,3 +102,17 @@ def predict(
 
     pred_col = result.get("pred_col", "prediction")
     click.echo(f"Predictions saved to {out}/predictions.csv ({pred_col})")
+    if result.get("n_outside"):
+        typer.secho(
+            f"Warning: {result['n_outside']} row(s) have an input outside the training range; "
+            "the model is guessing there.",
+            fg=typer.colors.YELLOW,
+        )
+    if with_proba and result.get("task") == "c" and not result.get("has_proba"):
+        click.echo("Note: this classifier does not report probabilities.")
+    if uncertainty and result.get("task") == "r":
+        method = result.get("spread_method")
+        click.echo(
+            f"Uncertainty: {method}." if method
+            else "Note: this model cannot report uncertainty; only the exploit rank was added."
+        )

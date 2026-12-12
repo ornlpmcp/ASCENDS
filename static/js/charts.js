@@ -138,6 +138,49 @@
       };
     },
 
+    // Advanced mode: mean training and validation loss of the ensemble.
+    loss: function (d) {
+      var x = d.train.map(function (_, i) { return i + 1; });
+      var traces = [{ type: "scatter", mode: "lines", name: "Training loss", x: x, y: d.train,
+                      line: { color: COLOR.test }, hovertemplate: "epoch %{x}<br>training loss %{y:.4g}<extra></extra>" }];
+      if (d.val && d.val.length) {
+        traces.push({ type: "scatter", mode: "lines", name: "Validation loss", x: x, y: d.val,
+                      line: { color: COLOR.baseline }, hovertemplate: "epoch %{x}<br>validation loss %{y:.4g}<extra></extra>" });
+      }
+      return {
+        traces: traces,
+        layout: layout("Loss while training (average over " + d.members + " networks)", "Epoch", "Loss (log scale)",
+          { yaxis: { title: { text: "Loss (log scale)" }, type: "log" } })
+      };
+    },
+
+    // Plan next: every candidate by prediction and uncertainty.
+    candidates: function (d) {
+      function pick(keep) {
+        var idx = d.row.map(function (_, i) { return i; }).filter(keep);
+        return {
+          x: idx.map(function (i) { return d.pred[i]; }),
+          y: idx.map(function (i) { return d.std[i]; }),
+          customdata: idx.map(function (i) { return [d.row[i], d.balance[i]]; })
+        };
+      }
+      var hover = "data row %{customdata[0]} · balance rank %{customdata[1]}<br>predicted %{x:.4g}<br>± %{y:.3g}<extra></extra>";
+      var groups = [
+        { name: "Top 3 (balance)", keep: function (i) { return d.balance[i] <= 3; }, color: COLOR.baseline, size: 12, symbol: "star" },
+        { name: "Outside training range", keep: function (i) { return d.balance[i] > 3 && d.outside[i]; }, color: COLOR.down, size: 8, symbol: "x" },
+        { name: "Other candidates", keep: function (i) { return d.balance[i] > 3 && !d.outside[i]; }, color: COLOR.test, size: 7, symbol: "circle" }
+      ];
+      return {
+        traces: groups.map(function (g) {
+          var p = pick(g.keep);
+          return { type: "scatter", mode: "markers", name: g.name, x: p.x, y: p.y, customdata: p.customdata,
+                   marker: { color: g.color, size: g.size, symbol: g.symbol, opacity: 0.85 }, hovertemplate: hover };
+        }).filter(function (t) { return t.x.length; }),
+        layout: layout("Candidates: prediction vs. uncertainty", "Predicted " + d.target, "Uncertainty (± std)",
+          d.goal === "min" ? { xaxis: { title: { text: "Predicted " + d.target + " (lower is better)" }, autorange: "reversed" } } : {})
+      };
+    },
+
     // Feature importance coloured by the direction of the effect.
     importance: function (d) {
       var rows = d.slice().reverse();

@@ -73,5 +73,23 @@ def list_saved_runs() -> list[dict[str, Any]]:
                                 item["metrics"][column] = row.get(column)
             except Exception as exc:
                 logger.warning("Could not read saved-run metrics %s: %s", metrics_path, exc)
+        _normalize_cli_run(item)
         out.append(item)
     return out
+
+
+# CLI runs write lowercase metric names and "timestamp"; the GUI list uses these.
+_METRIC_NAMES = {"r2": "R2", "mae": "MAE", "rmse": "RMSE", "accuracy": "Accuracy", "f1": "F1"}
+
+
+def _normalize_cli_run(item: dict[str, Any]) -> None:
+    metrics = item.get("metrics")
+    if isinstance(metrics, dict):
+        for key, name in _METRIC_NAMES.items():
+            if key in metrics and name not in metrics:
+                metrics[name] = metrics[key]
+    if not item.get("created_at") and item.get("timestamp"):
+        item["created_at"] = str(item["timestamp"])[:19]
+    task = str(item.get("task") or "")
+    if task in {"regression", "classification"}:
+        item["task"] = task[0]

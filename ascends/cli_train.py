@@ -27,7 +27,8 @@ def train(
     model: str = typer.Option(
         "rf",
         "--model",
-        help="rf|linear|ridge|hgb|gp|knn (ridge and gp: regression only). "
+        help="rf|linear|ridge|hgb|gp|knn|nn (ridge and gp: regression only; "
+        "nn: neural-network ensemble, Advanced). "
         "Legacy: lasso|elastic|svr|xgb",
     ),
     test_size: float = typer.Option(0.2, "--test-size", min=0.05, max=0.5, help="Test split fraction"),

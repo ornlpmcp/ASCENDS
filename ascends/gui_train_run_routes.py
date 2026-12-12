@@ -12,7 +12,8 @@ from typing import Any, Callable, Optional
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sklearn.metrics import (
     accuracy_score,
@@ -43,6 +44,7 @@ from ascends.utils.validation import task_code
 from ascends.core.compare import compare_models, comparison_advice
 from ascends.core.interpret import FLEXIBLE_MODELS, explain_metrics
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
+from ascends.core.nn_ensemble import describe as describe_ensemble
 from ascends.gui_interpretation import (
     format_cv_summary,
     get_metric_help,
@@ -125,6 +127,7 @@ RESULT_DISPLAY_KEYS = (
     "parity_img_url",
     "residual_img_url",
     "parity_chart",
+    "nn_info",
 )
 
 
@@ -136,6 +139,46 @@ def _compute_cv_summary(
     if reason:
         return None, reason
     return cv_headline(scores, task), None
+
+
+# Live training progress for the neural-network ensemble, per workspace.
+TRAIN_PROGRESS: dict[str, dict[str, Any]] = {}
+
+# Advanced settings: form field -> (estimator parameter, type, low, high).
+NN_FIELDS = {
+    "nn_layers": ("hidden_layers", int, 1, 6),
+    "nn_width": ("width", int, 4, 512),
+    "nn_lr": ("learning_rate", float, 1e-5, 1.0),
+    "nn_epochs": ("epochs", int, 10, 2000),
+    "nn_members": ("n_members", int, 2, 30),
+}
+
+
+def nn_settings(form: dict[str, Any]) -> dict[str, Any]:
+    """Advanced-mode settings from the form, clipped to safe ranges."""
+    out: dict[str, Any] = {}
+    for field, (param, cast, low, high) in NN_FIELDS.items():
+        raw = form.get(field)
+        if raw in (None, ""):
+            continue
+        try:
+            out[param] = min(max(cast(float(raw)), low), high)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _progress_recorder(ws_id: str) -> Callable[..., None]:
+    state = TRAIN_PROGRESS.setdefault(ws_id, {})
+
+    def record(member: int, members: int, epoch: int, epochs: int, train: float, val: float) -> None:
+        if state.get("member") != member:
+            state.update(member=member, train=[], val=[])
+        state.update(stage="fit", members=members, epochs=epochs, epoch=epoch)
+        state["train"].append(float(train))
+        state["val"].append(None if val != val else float(val))
+
+    return record
 
 
 def create_train_run_router(
@@ -169,6 +212,7 @@ def create_train_run_router(
         resample: Optional[str] = Form(None),
     ) -> HTMLResponse:
         ctx: dict[str, Any] = {"request": request, "ws_id": ws_id}
+        advanced = nn_settings(dict(await request.form())) if model == "nn" else {}
         mf = load_manifest(ws_id) or {}
         all_columns = mf.get("columns", [])
         inputs = mf.get("inputs", [])
@@ -207,7 +251,7 @@ def create_train_run_router(
             task_name = "classification" if task == "c" else "regression"
             choices = ", ".join(
                 (model_info(key).label_for(task_name) if model_info(key) else key)
-                for key in list_supported_models(task_name)
+                for key in list_supported_models(task_name, include_advanced=True)
             )
             ctx["train_error"] = (
                 f"Model '{model}' is not available for {task_name}. Choose one of: {choices}."
@@ -313,8 +357,12 @@ def create_train_run_router(
             if task == "r"
             else _make_classifier(model, seed=seed_val)
         )
-        cv_summary, cv_warning = _compute_cv_summary(
-            est, X_train, y_train, task, seed_val
+        if model == "nn":
+            est.set_params(**advanced)
+            TRAIN_PROGRESS[ws_id] = {"stage": "cv"}
+        # Off the event loop, so the page can poll /train/progress meanwhile.
+        cv_summary, cv_warning = await run_in_threadpool(
+            _compute_cv_summary, est, X_train, y_train, task, seed_val
         )
         if cv_summary:
             ctx["cv_summary"] = cv_summary
@@ -322,7 +370,12 @@ def create_train_run_router(
         if cv_warning:
             append_notice(ctx, cv_warning, level="warning")
         try:
-            est.fit(X_train, y_train)
+            if model == "nn":
+                est.set_params(progress=_progress_recorder(ws_id))
+            await run_in_threadpool(est.fit, X_train, y_train)
+            if model == "nn":
+                # The callback is not needed after training and cannot be pickled.
+                est.set_params(progress=None)
             y_pred_train = est.predict(X_train)
             y_pred_test = est.predict(X_test)
         except Exception as e:
@@ -436,6 +489,11 @@ def create_train_run_router(
                 ctx["train_error"] = friendly_error(e, "train")
                 attach_error_recovery(ctx, "train", ws_id=ws_id)
 
+        ctx["nn_info"] = describe_ensemble(est)
+        if ctx["nn_info"]:
+            ctx["train_params"]["nn"] = advanced
+            TRAIN_PROGRESS.pop(ws_id, None)
+
         last_train_max = 20
         if ws_id not in last_train and len(last_train) >= last_train_max:
             del last_train[next(iter(last_train))]
@@ -492,6 +550,11 @@ def create_train_run_router(
             ctx.update(rec.get("display") or {})
             ctx["train_params"] = rec.get("params", ctx["train_params"])
         return ctx, rec
+
+    @router.get("/train/progress")
+    async def train_progress(ws_id: str) -> JSONResponse:
+        """Loss so far for the network being trained (Advanced mode)."""
+        return JSONResponse(TRAIN_PROGRESS.get(ws_id) or {"stage": "idle"})
 
     @router.post("/train/learning-curve", response_class=HTMLResponse)
     async def train_learning_curve(request: Request, ws_id: str = Form(...)) -> HTMLResponse:

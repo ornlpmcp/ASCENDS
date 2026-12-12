@@ -134,17 +134,17 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ---
 
-## Phase 3 — Plan next `Planned`
+## Phase 3 — Plan next `In progress`
 
 Goal: a trained model helps the user choose the next experiment.
 
-- [ ] **P3-01 Uncertainty in predictions** — Gaussian process (from P1-08) returns mean ± standard deviation; random forest can report spread across trees.
+- [x] **P3-01 Uncertainty in predictions** — Gaussian process (from P1-08) returns mean ± standard deviation; random forest can report spread across trees.
   - Done when: Predict shows an uncertainty column for models that support it and says so plainly for models that do not.
-- [ ] **P3-02 Rank candidate conditions** — In Predict, sort candidates by predicted value (exploit) and by uncertainty (explore), with a short explanation of the trade-off.
-- [ ] **P3-03 Candidate demo with fatigue** — Use `examples/fatigue_inputs_sample50.csv` as the worked example: train on fatigue, score 50 untested steels, pick the next three to test.
-- [ ] **P3-04 Out-of-range warning** — Flag candidate rows outside the training range of any input ("the model is guessing here").
-- [ ] **P3-05 Probability output for classification** — Show class probabilities in GUI Predict and add `--with-proba` to the CLI when the model supports `predict_proba`. *(carried over from v0.7.0 / TODO)*
-- [ ] **P3-06 Generate candidates** — Optional: build a candidate grid or random sample from input ranges the user sets, instead of requiring a prepared CSV.
+- [x] **P3-02 Rank candidate conditions** — In Predict, sort candidates by predicted value (exploit) and by uncertainty (explore), with a short explanation of the trade-off.
+- [x] **P3-03 Candidate demo with fatigue** — Use `examples/fatigue_inputs_sample50.csv` as the worked example: train on fatigue, score 50 untested steels, pick the next three to test.
+- [x] **P3-04 Out-of-range warning** — Flag candidate rows outside the training range of any input ("the model is guessing here").
+- [x] **P3-05 Probability output for classification** — Show class probabilities in GUI Predict and add `--with-proba` to the CLI when the model supports `predict_proba`. *(carried over from v0.7.0 / TODO)*
+- [x] **P3-06 Generate candidates** — Optional: build a candidate grid or random sample from input ranges the user sets, instead of requiring a prepared CSV.
 - [ ] **P3-07 Neural network ensemble (Advanced)** — Shown only when the user turns on Advanced mode.
   - One scikit-learn-compatible estimator that trains an ensemble of small networks (e.g. 10) and reports mean ± spread as uncertainty, feeding P3-01/P3-02.
   - Engines: Apple MLX on the GPU when running on an Apple Silicon Mac with macOS 14+; scikit-learn MLP on the CPU everywhere else (Windows, Intel Macs, older macOS). The UI states which engine ran.
@@ -153,6 +153,7 @@ Goal: a trained model helps the user choose the next experiment.
   - Advanced settings: layers, width, learning rate, epochs, ensemble size; sensible defaults for intermediate users.
   - Dependency: `mlx` with a marker for macOS arm64 only (about +50–80 MB download, +245 MB on disk, measured 2026-12-12). No PyTorch.
   - Done when: the same run works on a Mac GPU and on Windows CPU, the saved model predicts on both, and CV/baseline/SHAP behave as for other models.
+  - Status (2026-12-12): estimator, Advanced mode, live loss curve, and the CPU engine are done and tested; the saved model, CV, baseline, SHAP, learning curve, and Plan next work with it. The MLX engine is written but not yet run: `mlx` is not installed. Remaining: add the dependency, test on the Mac GPU, then on Windows CPU (with P5-06).
 
 ---
 

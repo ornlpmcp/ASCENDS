@@ -69,6 +69,9 @@ KIND_ALIASES = {
     "gp": "gp",
     "gaussian_process": "gp",
     "knn": "knn",
+    "nn": "nn",
+    "neural_network": "nn",
+    "mlp": "nn",
     # legacy kinds
     "lasso": "lasso",
     "elastic": "elasticnet",
@@ -90,6 +93,8 @@ class ModelInfo:
     tasks: tuple[str, ...]
     when_to_use: str
     classification_label: Optional[str] = None
+    # Shown only when the user turns on Advanced mode.
+    advanced: bool = False
 
     def label_for(self, task: str) -> str:
         if canonicalize_task(task) == "classification" and self.classification_label:
@@ -135,6 +140,13 @@ MODEL_LINEUP: tuple[ModelInfo, ...] = (
         tasks=("regression", "classification"),
         when_to_use="Predicts from the most similar experiments. No equation, just similarity: a useful contrast to the others.",
     ),
+    ModelInfo(
+        key="nn",
+        label="Neural network ensemble",
+        tasks=("regression", "classification"),
+        when_to_use="Several small networks trained from different starts; their disagreement is the uncertainty. Needs more data and tuning than the others. Uses the Apple GPU when available.",
+        advanced=True,
+    ),
 )
 
 _LINEUP_BY_KEY = {info.key: info for info in MODEL_LINEUP}
@@ -169,10 +181,18 @@ def is_model_available(task: str, kind: str) -> bool:
     return bool(t and info and t in info.tasks)
 
 
-def list_supported_models(task: str) -> list[str]:
-    """Return the curated lineup keys for the given task, in display order."""
+def list_supported_models(task: str, include_advanced: bool = False) -> list[str]:
+    """Return the curated lineup keys for the given task, in display order.
+
+    Advanced models are left out unless asked for, so comparisons and
+    defaults stay quick.
+    """
     task = canonicalize_task(task)
-    return [info.key for info in MODEL_LINEUP if task in info.tasks]
+    return [
+        info.key
+        for info in MODEL_LINEUP
+        if task in info.tasks and (include_advanced or not info.advanced)
+    ]
 
 
 def lineup_for_display() -> list[dict[str, object]]:
@@ -186,6 +206,7 @@ def lineup_for_display() -> list[dict[str, object]]:
                 "classification_label": info.classification_label or info.label,
                 "tasks": ["r" if t == "regression" else "c" for t in info.tasks],
                 "when_to_use": info.when_to_use,
+                "advanced": info.advanced,
             }
         )
     return rows
@@ -260,6 +281,10 @@ def make_model(task: str, kind: str, random_state: Optional[int] = None):
             return _gp_regressor(random_state)
         if kind == "knn":
             return make_pipeline(StandardScaler(), KNeighborsRegressor())
+        if kind == "nn":
+            from ascends.core.nn_ensemble import NeuralEnsembleRegressor
+
+            return NeuralEnsembleRegressor(random_state=random_state)
         # legacy
         if kind == "lasso":
             return make_pipeline(StandardScaler(), Lasso(alpha=0.001, max_iter=10000))
@@ -300,6 +325,10 @@ def make_model(task: str, kind: str, random_state: Optional[int] = None):
         return HistGradientBoostingClassifier(random_state=random_state)
     if kind == "knn":
         return make_pipeline(StandardScaler(), KNeighborsClassifier())
+    if kind == "nn":
+        from ascends.core.nn_ensemble import NeuralEnsembleClassifier
+
+        return NeuralEnsembleClassifier(random_state=random_state)
     # legacy
     if kind == "ridge":
         return RidgeClassifier(random_state=random_state)

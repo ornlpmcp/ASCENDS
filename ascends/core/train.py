@@ -4,6 +4,7 @@ import logging
 from typing import Any, Dict
 import pandas as pd
 from pathlib import Path
+from ascends.core.plan import input_ranges, integer_inputs
 from ascends.core.evaluation import (
     DEFAULT_SEED,
     baseline_predictions,
@@ -314,6 +315,9 @@ def train_model(
         "test_size": test_size,
         "inputs": [column for column in df.columns if column != target],
         "features": feats,
+        # Plan next warns when a candidate falls outside these (P3-04).
+        "input_ranges": input_ranges(df.drop(columns=[target])),
+        "integer_inputs": integer_inputs(df.drop(columns=[target])),
         "random_state": random_state,
         "cv": {"n_splits": result.get("cv_n_splits", 0), **result.get("cv_scores", {})},
         "split": {
