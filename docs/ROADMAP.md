@@ -129,8 +129,8 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ### 2D. Front-end stack (supports 2B and 2C)
 
-- [ ] **P2-14 Partial page updates with htmx** — Vendor htmx (no build step, works with Jinja and the current CSP) so changing a model or a setting does not reload the whole page. *(replaces "Frontend modernization: TypeScript + Tailwind")*
-- [ ] **P2-15 Interactive charts** — Vendor an offline chart library (e.g. Plotly.js) for hover and click on parity, scatter, and SHAP plots; keep matplotlib for report and PNG export.
+- [x] **P2-14 Partial page updates with htmx** — Vendor htmx (no build step, works with Jinja and the current CSP) so changing a model or a setting does not reload the whole page. *(replaces "Frontend modernization: TypeScript + Tailwind")*
+- [x] **P2-15 Interactive charts** — Vendor an offline chart library (e.g. Plotly.js) for hover and click on parity, scatter, and SHAP plots; keep matplotlib for report and PNG export.
 
 ---
 

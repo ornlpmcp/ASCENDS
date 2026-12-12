@@ -28,7 +28,7 @@ from ascends.gui_messages import (
 )
 from ascends.core.correlation import compute_correlations
 from ascends.utils.validation import task_code
-from ascends.gui_plotting import feature_target_png, plot_metric_bars
+from ascends.gui_plotting import feature_target_data, feature_target_png, plot_metric_bars
 
 logger = logging.getLogger(__name__)
 
@@ -573,6 +573,22 @@ def create_correlation_router(
             logger.warning("Scatter plot failed for %s: %s", feature, exc)
             return Response(status_code=422)
         return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @router.get("/correlation/scatter.json")
+    async def correlation_scatter_json(ws_id: str, feature: str) -> JSONResponse:
+        """Points for the interactive Explore scatter."""
+        mf = load_manifest(ws_id) or {}
+        csv_path, target = mf.get("csv_path"), mf.get("target")
+        allowed = set(mf.get("inputs") or []) | set(mf.get("columns") or [])
+        if not csv_path or not target or feature not in allowed:
+            return JSONResponse({"error": "Unknown workspace or column."}, status_code=404)
+        try:
+            df = pd.read_csv(csv_path, usecols=[feature, target])
+            data = feature_target_data(df, feature, target, _current_task_from_manifest(mf))
+        except Exception as exc:
+            logger.warning("Scatter data failed for %s: %s", feature, exc)
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
     @router.get("/correlation/download_all")
     async def correlation_download_all(ws_id: str):

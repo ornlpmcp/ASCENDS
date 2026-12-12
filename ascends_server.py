@@ -38,6 +38,20 @@ except PackageNotFoundError:
 
 app = FastAPI(title="ASCENDS GUI", version=APP_VERSION)
 
+
+@app.middleware("http")
+async def _frame_policy(request: Request, call_next):
+    """Refuse to be framed by other sites.
+
+    frame-ancestors only works as an HTTP header (browsers ignore it in a
+    <meta> tag). The rest of the policy stays in base.html's <meta> tag so
+    standalone saved reports, which use inline styles, still render.
+    """
+    response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return response
+
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
@@ -77,6 +91,21 @@ class ASCENDSJinja2Templates(Jinja2Templates):
 
 templates = ASCENDSJinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals["model_lineup"] = lineup_for_display()
+
+
+def _asset_url(path: str) -> str:
+    """URL for a file under static/ with its modification time as a cache-buster.
+
+    Without it, browsers keep running old JS/CSS after ASCENDS is updated.
+    """
+    try:
+        version = int((STATIC_DIR / path).stat().st_mtime)
+    except OSError:
+        version = 0
+    return f"/static/{path}?v={version}"
+
+
+templates.env.globals["asset"] = _asset_url
 # Show file names, never absolute paths, in the GUI (P2-13).
 templates.env.filters["basename"] = lambda value: Path(str(value)).name if value else ""
 
@@ -136,6 +165,14 @@ def _add_workflow_context(ctx: Dict[str, Any]) -> None:
         ctx.setdefault("ws_id", ws)
         ctx.setdefault("inputs", mf.get("inputs", []))
         ctx.setdefault("target", mf.get("target"))
+    # Every Train/Understand response (save, delete, column edits, SHAP, ...)
+    # keeps showing the last trained model's result for this workspace.
+    rec = LAST_TRAIN.get(ws) if ws else None
+    if rec and path.startswith(("/train", "/understand")) and "metrics_test" not in ctx:
+        for key, value in (rec.get("display") or {}).items():
+            ctx.setdefault(key, value)
+        if rec.get("params"):
+            ctx.setdefault("train_params", rec["params"])
     if mf and path.startswith("/train") and "data_checks" not in ctx:
         params = ctx.get("train_params") or mf.get("train_params") or {}
         task = str(params.get("task") or mf.get("task") or "r")

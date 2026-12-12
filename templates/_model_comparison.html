@@ -37,5 +37,8 @@
     </tbody>
   </table>
   <div class="notice notice-info mt-2">{{ comparison.advice }}</div>
-  <div class="plot-box mt-2"><img src="{{ comparison.img_url }}" alt="Model comparison chart"></div>
+  <figure class="plot-box mt-2">
+    <div class="js-chart" data-chart="compare" data-json='{{ comparison|tojson }}'></div>
+    <img class="chart-fallback" src="{{ comparison.img_url }}" alt="Model comparison chart">
+  </figure>
 </div>

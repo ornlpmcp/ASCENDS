@@ -4,6 +4,8 @@
 
 ### Added
 
+- Interactive charts (Plotly.js 4.3.1, vendored for offline use): parity, residuals, Explore scatter, model comparison, and feature importance, with hover showing the data row. PNGs remain for reports.
+- Train and Understand actions update only the part of the page that changed (htmx 2.0.11, vendored), so the page no longer reloads and jumps to the top.
 - Four step pages that follow the experiment loop: 1 Explore, 2 Train, 3 Understand (new), 4 Plan next. Each opens with the question it answers.
 - Understand page: verdict and metric meanings, feature effects with direction ("higher X pushes the prediction up"), learning curve ("would more experiments help?"), and a comparison of every model on the same split.
 - `ascends compare` runs the same model comparison from the CLI.
@@ -29,6 +31,9 @@
 
 ### Fixed
 
+- Browsers kept running old JavaScript and CSS after an update; static files now carry a version in their URL.
+- Saving a model removed the training result from the page.
+- `frame-ancestors` is now sent as an HTTP header (browsers ignore it in a `<meta>` tag).
 - Running SHAP dropped parts of the training result from the page; a retrained model could show the previous model's SHAP plot.
 - The "reset selections?" confirmation on Explore never appeared (blocked by the Content-Security-Policy).
 - Report insights were dropped when metric names were upper-case, and good results such as "no significant overfitting" were flagged as warnings.

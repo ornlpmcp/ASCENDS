@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% block title %}ASCENDS{% endblock %}</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'">
-  <link rel="stylesheet" href="/static/app.css">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; connect-src 'self'; base-uri 'self'">
+  <link rel="stylesheet" href="{{ asset('app.css') }}">
+  {# Plotly looks for this id; class no-inline-styles stops it from injecting a <style> tag that the CSP would block. #}
+  <link id="plotly.js-style-global" class="no-inline-styles" rel="stylesheet" href="{{ asset('vendor/plotly-4.3.1.css') }}">
+  {# htmx: no inline styles or eval, so it works under the CSP above. #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0}'>
+  <script src="{{ asset('vendor/htmx-2.0.11.min.js') }}" defer></script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
 </head>
@@ -18,14 +23,14 @@
     <p class="loading-msg">Working…</p>
   </div>
 </div>
-<script src="/static/js/common.js"></script>
+<script src="{{ asset('js/common.js') }}"></script>
  
   {# Determine active tab from the current URL path #}
   {% set path = request.url.path if request and request.url else '' %}
 
 {% set ws = (ws_id if (ws_id is defined and ws_id) else (request.query_params.get('ws_id') if request else None)) %}
 
-<nav class="tabs" aria-label="ASCENDS workflow steps">
+<nav id="step-tabs" class="tabs" aria-label="ASCENDS workflow steps">
   <a href="/"
      class="tab tab-home{% if path == '/' %} active{% endif %}"
      aria-current="{{ 'page' if path == '/' else 'false' }}">

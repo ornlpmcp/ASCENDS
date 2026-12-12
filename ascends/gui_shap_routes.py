@@ -157,6 +157,7 @@ def create_shap_router(
             )
         except Exception as e:
             ctx["train_error"] = f"SHAP failed: {e}"
+            ctx["error_section"] = "why"
             return templates.TemplateResponse("understand.html", ctx)
 
         data_dir = ws_dir(ws_id) / "train"

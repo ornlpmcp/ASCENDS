@@ -265,9 +265,10 @@
               {% for col in inputs %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
             </select>
             <p class="muted small mt-1">Pearson only sees straight-line trends. If MI or dCor ranks an input high but Pearson does not, look for a curve here.</p>
-            <div class="chart-box chart-compact mt-2">
-              <img id="scatter-img" alt="Scatter of the selected input against {{ target }}">
-            </div>
+            <figure class="plot-box mt-2">
+              <div id="scatter-chart" class="js-chart"></div>
+              <img id="scatter-img" class="chart-fallback" alt="Scatter of the selected input against {{ target }}">
+            </figure>
           </div>
           {% endif %}
           {% else %}
@@ -282,5 +283,7 @@
   </div>
 </section>
 </div>
-<script src="/static/js/feature-scatter.js" defer></script>
+<script src="{{ asset('vendor/plotly-basic-4.3.1.min.js') }}" defer></script>
+<script src="{{ asset('js/charts.js') }}" defer></script>
+<script src="{{ asset('js/feature-scatter.js') }}" defer></script>
 {% endblock content %}

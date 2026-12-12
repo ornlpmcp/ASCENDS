@@ -100,7 +100,7 @@
   <!-- 2. Settings -->
   <section class="step-card" aria-labelledby="train-settings-title">
     <h2 id="train-settings-title" class="step-card-title"><span class="step-card-num">2</span> Model and settings</h2>
-    <form action="/train/run" method="post" class="settings-form" data-loading="true" data-loading-msg="Training model with cross-validation… (~30s for small datasets)">
+    <form action="/train/run" method="post" class="settings-form" hx-post="/train/run" hx-target="#train-outcome" hx-select="#train-outcome" hx-swap="outerHTML show:#train-outcome:top" hx-select-oob="#step-tabs,#saved-models" data-loading="true" data-loading-msg="Training model with cross-validation… (~30s for small datasets)">
       {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
 
       <fieldset class="field">
@@ -147,8 +147,14 @@
         <button class="btn btn-primary" type="submit" {% if not ws_id or not target or not inputs %}disabled{% if not ws_id %} aria-describedby="workspace-guidance"{% endif %}{% endif %}>Train</button>
       </div>
     </form>
-    <script src="/static/js/train-model.js" defer></script>
+    <script src="{{ asset('js/train-model.js') }}" defer></script>
+    <script src="{{ asset('vendor/plotly-basic-4.3.1.min.js') }}" defer></script>
+    <script src="{{ asset('js/charts.js') }}" defer></script>
 
+  </section>
+
+  <!-- Errors, notices, and the result: replaced in place after Train / Save. -->
+  <div id="train-outcome" class="train-outcome">
     {% if train_error %}
       <div class="notice notice-error">
         <strong>Error:</strong> {{ train_error }}
@@ -160,8 +166,6 @@
     {% for item in notices or [] %}
       <div class="notice notice-{{ item.level }}">{{ item.message }}</div>
     {% endfor %}
-  </section>
-
   <!-- 3. Result -->
   {% if metrics_train and metrics_test %}
   <section class="step-card" aria-labelledby="train-result-title">
@@ -178,20 +182,24 @@
 
     <div class="plot-grid">
       <figure class="plot-box">
-        {% if parity_img_url %}<img src="{{ parity_img_url }}" alt="{{ 'Confusion matrix' if current_task == 'c' else 'Parity plot' }}">{% endif %}
-        {% if plot_guidance %}<figcaption>{{ plot_guidance }}</figcaption>{% endif %}
+        {% if parity_chart %}
+          <div class="js-chart" data-chart="parity" data-json='{{ parity_chart|tojson }}'></div>
+        {% endif %}
+        {% if parity_img_url %}<img class="chart-fallback" src="{{ parity_img_url }}" alt="{{ 'Confusion matrix' if current_task == 'c' else 'Parity plot' }}">{% endif %}
+        {% if plot_guidance %}<figcaption>{{ plot_guidance }}{% if parity_chart %} Hover a point to see its data row.{% endif %}</figcaption>{% endif %}
       </figure>
       {% if residual_img_url %}
         <figure class="plot-box">
-          <img src="{{ residual_img_url }}" alt="Residual plot">
-          <figcaption>Residuals should look like random noise around zero.</figcaption>
+          {% if parity_chart %}<div class="js-chart" data-chart="residual" data-json='{{ parity_chart|tojson }}'></div>{% endif %}
+          <img class="chart-fallback" src="{{ residual_img_url }}" alt="Residual plot">
+          <figcaption>Residuals should look like random noise around zero. A curve or a funnel means the model misses something.</figcaption>
         </figure>
       {% endif %}
     </div>
 
     <div class="save-strip">
       {% if save_ok %}<div class="notice notice-success"><strong>{{ save_ok }}</strong></div>{% endif %}
-      <form action="/train/save" method="post" class="form-row">
+      <form action="/train/save" method="post" class="form-row" hx-post="/train/save" hx-target="#train-outcome" hx-select="#train-outcome" hx-swap="outerHTML show:#train-outcome:top" hx-select-oob="#step-tabs,#saved-models">
         {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
         <label for="save-name">Save as</label>
         <input id="save-name" name="save_name" class="input" type="text" placeholder="e.g., my_best_model">
@@ -210,8 +218,10 @@
   </section>
   {% endif %}
 
+  </div>
+
   <!-- Saved models -->
-  <section class="step-card" aria-labelledby="saved-title">
+  <section id="saved-models" class="step-card" aria-labelledby="saved-title">
     <h2 id="saved-title" class="step-card-title">Saved models</h2>
     {% if delete_confirm %}
       <div class="notice notice-warning">

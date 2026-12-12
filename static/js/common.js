@@ -42,6 +42,11 @@
       });
     });
 
+    // htmx swaps part of the page instead of navigating: hide the overlay
+    // when its request ends (success or error).
+    document.body.addEventListener("htmx:afterRequest", hideOverlay);
+    document.body.addEventListener("htmx:sendError", hideOverlay);
+
     // Hide overlay on back-navigation (page restored from bfcache)
     window.addEventListener("pageshow", function (e) {
       if (e.persisted) hideOverlay();

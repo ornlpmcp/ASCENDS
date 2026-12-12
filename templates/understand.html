@@ -9,10 +9,10 @@
   {% set page_question = "Should you trust this model, and why does it predict what it does?" %}
   {% include "_page_head.html" %}
 
-  {% if train_error %}
+
+  {% if train_error and not error_section %}
     <div class="notice notice-error"><strong>Error:</strong> {{ train_error }}</div>
   {% endif %}
-
   {% if not trained %}
     <section class="step-card">
       <p>There is no trained model in this session yet.</p>
@@ -42,9 +42,10 @@
   </section>
 
   <!-- Why -->
-  <section class="step-card" aria-labelledby="why-title">
+  <section id="why-section" class="step-card" aria-labelledby="why-title">
+    {% if train_error and error_section == "why" %}<div class="notice notice-error">{{ train_error }}</div>{% endif %}
     <h2 id="why-title" class="step-card-title"><span class="step-card-num">2</span> Which inputs drive it, and which way?</h2>
-    <form action="/train/shap" method="post" class="form-row" data-loading="true" data-loading-msg="Computing feature effects… (can take 30s+ for large datasets)">
+    <form action="/train/shap" method="post" class="form-row" hx-post="/train/shap" hx-target="#why-section" hx-select="#why-section" hx-swap="outerHTML" data-loading="true" data-loading-msg="Computing feature effects… (can take 30s+ for large datasets)">
       <input type="hidden" name="ws_id" value="{{ ws_id }}">
       <label for="shap-samples">Rows to explain</label>
       <input id="shap-samples" name="max_samples" class="input" type="number" min="50" max="5000" step="50" value="300">
@@ -76,6 +77,9 @@
         {% endfor %}
         </tbody>
       </table>
+      <figure class="plot-box mt-2 chart-only">
+        <div class="js-chart" data-chart="importance" data-json='{{ shap_rows|tojson }}'></div>
+      </figure>
       <p class="field-help">Effects move one input at a time across its typical range, with the other inputs kept as measured. Ask whether each direction makes physical sense; a surprising one is either a discovery or a data problem.</p>
     {% endif %}
     {% if shap_img_url %}
@@ -84,13 +88,14 @@
   </section>
 
   <!-- More data? -->
-  <section class="step-card" aria-labelledby="more-title">
+  <section id="more-section" class="step-card" aria-labelledby="more-title">
+    {% if train_error and error_section == "more" %}<div class="notice notice-error">{{ train_error }}</div>{% endif %}
     <h2 id="more-title" class="step-card-title"><span class="step-card-num">3</span> Would more experiments help?</h2>
     {% if learning_curve_url %}
       <figure class="plot-box"><img src="{{ learning_curve_url }}" alt="Learning curve"></figure>
       <div class="notice notice-info">{{ learning_curve_advice }}</div>
     {% else %}
-      <form action="/train/learning-curve" method="post" class="form-row" data-loading="true" data-loading-msg="Retraining on growing subsets…">
+      <form action="/train/learning-curve" method="post" class="form-row" hx-post="/train/learning-curve" hx-target="#more-section" hx-select="#more-section" hx-swap="outerHTML" data-loading="true" data-loading-msg="Retraining on growing subsets…">
         <input type="hidden" name="ws_id" value="{{ ws_id }}">
         <button class="btn btn-sm btn-primary" type="submit">Draw the learning curve</button>
       </form>
@@ -99,12 +104,13 @@
   </section>
 
   <!-- Other models -->
-  <section class="step-card" aria-labelledby="compare-title">
+  <section id="compare-section" class="step-card" aria-labelledby="compare-title">
+    {% if train_error and error_section == "compare" %}<div class="notice notice-error">{{ train_error }}</div>{% endif %}
     <h2 id="compare-title" class="step-card-title"><span class="step-card-num">4</span> Would another model do better?</h2>
     {% if comparison %}
       {% include "_model_comparison.html" %}
     {% else %}
-      <form action="/train/compare" method="post" class="form-row" data-loading="true" data-loading-msg="Training every model on the same split…">
+      <form action="/train/compare" method="post" class="form-row" hx-post="/train/compare" hx-target="#compare-section" hx-select="#compare-section" hx-swap="outerHTML" data-loading="true" data-loading-msg="Training every model on the same split…">
         <input type="hidden" name="ws_id" value="{{ ws_id }}">
         <button class="btn btn-sm btn-primary" type="submit">Compare all models</button>
       </form>
@@ -118,4 +124,6 @@
   </a>
   {% endif %}
 </div>
+<script src="{{ asset('vendor/plotly-basic-4.3.1.min.js') }}" defer></script>
+<script src="{{ asset('js/charts.js') }}" defer></script>
 {% endblock %}

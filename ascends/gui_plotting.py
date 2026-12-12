@@ -257,3 +257,67 @@ def save_comparison_plot(static_dir: Path, ws_id: str, result: dict[str, Any]) -
     fig.savefig(out_png, bbox_inches="tight")
     plt.close(fig)
     return f"/static/workspace/{ws_id}/train/model_comparison.png?ts={int(time.time())}"
+
+
+# ---------------------------------------------------------------------------
+# Data for interactive (Plotly) charts. PNGs above stay for reports/export.
+# ---------------------------------------------------------------------------
+
+MAX_CHART_POINTS = 4000
+
+
+def _thin(n: int) -> np.ndarray:
+    """Evenly spaced positions so very large datasets stay responsive."""
+    if n <= MAX_CHART_POINTS:
+        return np.arange(n)
+    return np.linspace(0, n - 1, MAX_CHART_POINTS).astype(int)
+
+
+def _points(actual: Any, predicted: Any, rows: Any) -> dict[str, list]:
+    actual = np.asarray(actual, dtype=float)
+    predicted = np.asarray(predicted, dtype=float)
+    rows = np.asarray(rows)
+    keep = _thin(len(actual))
+    return {
+        "actual": [float(v) for v in actual[keep]],
+        "pred": [float(v) for v in predicted[keep]],
+        "row": [int(r) + 1 if np.issubdtype(type(r), np.integer) else str(r) for r in rows[keep]],
+    }
+
+
+def parity_chart_data(
+    y_train: Any,
+    y_pred_train: Any,
+    y_test: Any,
+    y_pred_test: Any,
+    target: str,
+) -> dict[str, Any]:
+    """Actual vs. predicted points (with data-row numbers) for parity and residual charts."""
+    def _rows(y: Any) -> Any:
+        return y.index.to_numpy() if hasattr(y, "index") else np.arange(len(y))
+
+    return {
+        "target": str(target),
+        "train": _points(y_train, y_pred_train, _rows(y_train)),
+        "test": _points(y_test, y_pred_test, _rows(y_test)),
+    }
+
+
+def feature_target_data(df: pd.DataFrame, feature: str, target: str, task: str = "r") -> dict[str, Any]:
+    """Points for the Explore scatter (numeric target) or strip plot (classes)."""
+    data = df[[feature, target]].copy()
+    data[feature] = pd.to_numeric(data[feature], errors="coerce")
+    categorical = task == "c" or not pd.api.types.is_numeric_dtype(data[target])
+    if not categorical:
+        data[target] = pd.to_numeric(data[target], errors="coerce")
+    data = data.dropna()
+    keep = _thin(len(data))
+    data = data.iloc[keep]
+    return {
+        "feature": str(feature),
+        "target": str(target),
+        "categorical": bool(categorical),
+        "x": [float(v) for v in data[feature]],
+        "y": [str(v) for v in data[target]] if categorical else [float(v) for v in data[target]],
+        "row": [int(i) + 1 for i in data.index],
+    }

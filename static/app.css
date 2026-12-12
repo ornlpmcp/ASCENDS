@@ -1007,3 +1007,9 @@ fieldset.field label { margin-right: var(--space-3); }
   .plot-grid { grid-template-columns: 1fr; }
 }
 .understand-page .shap-box img { max-width: 960px; margin: 0 auto; display: block; }
+
+/* Interactive charts: the PNG stays as a fallback until Plotly has drawn. */
+.js-chart { width: 100%; min-height: 0; }
+.js-chart.chart-done { min-height: 380px; }
+.chart-ready .chart-fallback { display: none; }
+.chart-only:not(.chart-ready) { display: none; }

@@ -62,6 +62,7 @@ from ascends.gui_messages import (
     stratify_disabled_message,
 )
 from ascends.gui_plotting import (
+    parity_chart_data,
     save_comparison_plot,
     save_confusion_plot,
     save_learning_curve_plot,
@@ -123,6 +124,7 @@ RESULT_DISPLAY_KEYS = (
     "plot_guidance",
     "parity_img_url",
     "residual_img_url",
+    "parity_chart",
 )
 
 
@@ -378,6 +380,9 @@ def create_train_run_router(
                 ctx["residual_img_url"] = save_residual_plot(
                     static_dir, ws_id, y_train, y_pred_train, y_test, y_pred_test
                 )
+                ctx["parity_chart"] = parity_chart_data(
+                    y_train, y_pred_train, y_test, y_pred_test, target
+                )
             except Exception as e:
                 ctx["train_error"] = friendly_error(e, "train")
                 attach_error_recovery(ctx, "train", ws_id=ws_id)
@@ -514,6 +519,7 @@ def create_train_run_router(
             )
         except Exception as e:
             ctx["train_error"] = f"Learning curve failed: {friendly_error(e, 'train')}"
+            ctx["error_section"] = "more"
         return templates.TemplateResponse("understand.html", ctx)
 
     @router.post("/train/compare", response_class=HTMLResponse)
@@ -544,6 +550,7 @@ def create_train_run_router(
             rec.setdefault("display", {})["comparison"] = comparison
         except Exception as e:
             ctx["train_error"] = f"Model comparison failed: {friendly_error(e, 'train')}"
+            ctx["error_section"] = "compare"
         return templates.TemplateResponse("understand.html", ctx)
 
     return router
