@@ -69,44 +69,6 @@
     </figure>
   </section>
 
-  <!-- The loop, step by step -->
-  <section class="home-section" aria-labelledby="loop-title">
-    <div class="home-section-head">
-      <h2 id="loop-title">One loop, four questions</h2>
-      <p>Each step answers one question about your data. Every number is shown next to something to compare it with.</p>
-    </div>
-    <ol class="home-steps">
-      <li class="home-step">
-        <span class="home-step-num">1</span>
-        <h3>Explore</h3>
-        <p class="home-step-q">Which inputs move my output at all?</p>
-        <p class="home-step-get">Four correlation measures side by side &mdash; linear and non-linear &mdash; to pick candidate inputs.</p>
-        <a class="home-step-link" href="/correlation">Open Explore</a>
-      </li>
-      <li class="home-step">
-        <span class="home-step-num">2</span>
-        <h3>Train</h3>
-        <p class="home-step-q">Can a model learn it, on data it has not seen?</p>
-        <p class="home-step-get">Train/test split, cross-validation, and parity or confusion plots for each model you try.</p>
-        <a class="home-step-link" href="/train">Open Train</a>
-      </li>
-      <li class="home-step">
-        <span class="home-step-num">3</span>
-        <h3>Understand</h3>
-        <p class="home-step-q">Should I trust it, and why does it predict that?</p>
-        <p class="home-step-get">SHAP feature effects and a plain-language report that warns about overfitting, leakage, and small data.</p>
-        <a class="home-step-link" href="/train">Open a report</a>
-      </li>
-      <li class="home-step home-step-amber">
-        <span class="home-step-num">4</span>
-        <h3>Plan next</h3>
-        <p class="home-step-q">What should I test next?</p>
-        <p class="home-step-get">Score candidate conditions with a saved model before you spend time and material running them.</p>
-        <a class="home-step-link" href="/predict">Open Predict</a>
-      </li>
-    </ol>
-  </section>
-
   <!-- Practice datasets -->
   {% if sample_data %}
   <section class="home-section" id="practice" aria-labelledby="practice-title">
@@ -160,6 +122,44 @@
     </div>
   </section>
   {% endif %}
+
+  <!-- The loop, step by step -->
+  <section class="home-section" aria-labelledby="loop-title">
+    <div class="home-section-head">
+      <h2 id="loop-title">One loop, four questions</h2>
+      <p>Each step answers one question about your data. Every number is shown next to something to compare it with.</p>
+    </div>
+    <ol class="home-steps">
+      <li class="home-step">
+        <span class="home-step-num">1</span>
+        <h3>Explore</h3>
+        <p class="home-step-q">Which inputs move my output at all?</p>
+        <p class="home-step-get">Four correlation measures side by side &mdash; linear and non-linear &mdash; to pick candidate inputs.</p>
+        <a class="home-step-link" href="/correlation">Open Explore</a>
+      </li>
+      <li class="home-step">
+        <span class="home-step-num">2</span>
+        <h3>Train</h3>
+        <p class="home-step-q">Can a model learn it, on data it has not seen?</p>
+        <p class="home-step-get">Train/test split, cross-validation, and parity or confusion plots for each model you try.</p>
+        <a class="home-step-link" href="/train">Open Train</a>
+      </li>
+      <li class="home-step">
+        <span class="home-step-num">3</span>
+        <h3>Understand</h3>
+        <p class="home-step-q">Should I trust it, and why does it predict that?</p>
+        <p class="home-step-get">SHAP feature effects and a plain-language report that warns about overfitting, leakage, and small data.</p>
+        <a class="home-step-link" href="/train">Open a report</a>
+      </li>
+      <li class="home-step home-step-amber">
+        <span class="home-step-num">4</span>
+        <h3>Plan next</h3>
+        <p class="home-step-q">What should I test next?</p>
+        <p class="home-step-get">Score candidate conditions with a saved model before you spend time and material running them.</p>
+        <a class="home-step-link" href="/predict">Open Predict</a>
+      </li>
+    </ol>
+  </section>
 
   <!-- Bring your own data -->
   <section class="home-section home-own" aria-labelledby="own-title">

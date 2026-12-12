@@ -332,14 +332,30 @@ def create_predict_router(
     async def predict_page(request: Request, run: Optional[str] = None) -> HTMLResponse:
         """Render Predict tab with saved runs and optional preselected run."""
         selected_run = run or request.query_params.get("run")
+        saved_runs = list_saved_runs()
+        if not selected_run and saved_runs:
+            # Start from the model saved most recently, usually the one just trained.
+            selected_run = _most_recent_run(saved_runs)
         ctx: dict[str, Any] = {
             "request": request,
             "ws_id": await _ws_id(request),
-            "saved_runs": list_saved_runs(),
+            "saved_runs": saved_runs,
             "selected_run": selected_run,
         }
         _add_generator_context(ctx, selected_run)
         return templates.TemplateResponse("predict.html", ctx)
+
+    def _most_recent_run(saved_runs: list[dict[str, Any]]) -> Optional[str]:
+        def saved_at(item: dict[str, Any]) -> float:
+            path = runs_dir / str(item.get("name", ""))
+            manifest = path / "manifest.json"
+            try:
+                return (manifest if manifest.exists() else path).stat().st_mtime
+            except OSError:
+                return 0.0
+
+        newest = max(saved_runs, key=saved_at, default=None)
+        return newest.get("name") if newest else None
 
     def _load_run(run_name: str) -> tuple[Path, dict[str, Any]]:
         run_dir = _safe_run_dir(runs_dir, run_name)

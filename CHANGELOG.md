@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Step tabs stay at the top while a page scrolls, and step pages use more of a wide screen with a shorter header.
+- Train: the Train button stays in view while the settings are on screen; the settings fit on one row.
+- Explore: the three panes fit the window without a sideways scrollbar, the page returns to where you clicked after each column change or run, and "Next: Train a model" appears once correlations are shown.
+- Home: practice datasets come right after the introduction.
+- Plan next starts with the most recently saved model selected.
+
+### Fixed
+
+- Neural-network settings showed for every model in advanced mode, not only for the neural-network ensemble.
+
 ## [0.10.0] - 2026-12-12
 
 ### Added

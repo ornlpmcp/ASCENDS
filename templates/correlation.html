@@ -98,13 +98,13 @@
   </div>
 
   <!-- Row 2: All Columns | Input/Target Columns | Correlation Analysis -->
-  <div class="row no-gap corr-3">
+  <div class="row no-gap corr-3" id="columns">
     <!-- All Columns -->
     <div class="col col-left">
       <div class="card">
         <div class="card-title">All Columns</div>
     <div class="card-body scroll-panel">
-  <form action="/correlation/select" method="post">
+  <form action="/correlation/select#columns" method="post">
     {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
     <div class="toolbar">
       <button class="btn btn-sm" type="submit" name="action" value="set_target" {% if not ws_id %}disabled{% endif %}>🎯 Target from dropdown</button>
@@ -170,7 +170,7 @@
       <div class="card">
         <div class="card-title">Input/Target Columns</div>
         <div class="card-body scroll-panel">
-          <form action="/correlation/select" method="post">
+          <form action="/correlation/select#columns" method="post">
             {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
             <div class="subcard subcard-tall">
               <ul class="list" id="input-cols-list">
@@ -200,11 +200,11 @@
     </div>
 
     <!-- Correlation Analysis -->
-    <div class="col col-right">
+    <div class="col col-right" id="analysis">
       <div class="card">
         <div class="card-title">Correlation Analysis</div>
         <div class="card-body no-limit correlation-body">
-          <form action="/correlation/view" method="post" class="toolbar inline mt-2">
+          <form action="/correlation/view#analysis" method="post" class="toolbar inline mt-2">
             {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
             <label><strong>Metric:</strong></label>
             <select class="select" name="metric" {% if not available_metrics %}disabled{% endif %}>
@@ -227,7 +227,7 @@
               <a class="btn btn-sm" href="/correlation/download_all?ws_id={{ ws_id }}">Download All (CSV)</a>
             {% endif %}
           </form>
-          <form action="/correlation/run" method="post" data-loading="true" data-loading-msg="Computing correlations…">
+          <form action="/correlation/run#analysis" method="post" data-loading="true" data-loading-msg="Computing correlations…">
             {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
             <div class="toolbar inline">
               <label><strong>Metrics:</strong></label>
@@ -254,6 +254,9 @@
             </div>
             <div class="toolbar inline">
               <button class="btn btn-sm btn-primary" type="submit" {% if not ws_id %}disabled{% endif %}>Perform</button>
+              {% if chart_url and ws_id and target and inputs %}
+                <a class="btn btn-sm btn-primary" href="/train?ws_id={{ ws_id }}">Next: Train a model &rarr;</a>
+              {% endif %}
               <button class="btn btn-sm" type="button" disabled>Use Top-K as Inputs</button>
               <select class="select" id="avail-chart-list"><option>Charts appear after run.</option></select>
             </div>

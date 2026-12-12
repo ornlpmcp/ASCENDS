@@ -1,3 +1,9 @@
+/* An element with the hidden attribute stays hidden even when a class sets display. */
+[hidden] { display: none !important; }
+
+/* Anchored sections stop below the sticky step tabs. */
+#columns, #analysis, #train-outcome, #practice { scroll-margin-top: 64px; }
+
 :root {
   /* === Color: Gray Scale === */
   --color-gray-50:  #f8fafc;
@@ -193,6 +199,11 @@ nav a:hover { color:var(--accent); }
   padding:var(--space-2) var(--space-4);
   border-bottom:1px solid var(--color-gray-300);
   overflow-x:auto;
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:rgba(255, 255, 255, 0.96);
+  backdrop-filter:saturate(1.2) blur(6px);
 }
 .tab {
   display:inline-flex;
@@ -549,9 +560,9 @@ nav a:hover { color:var(--accent); }
 /* Correlation 3-pane layout: wider feature/target panes with stable minimums */
 .corr-3 { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; }
 .corr-3 .col { display: flex; flex-direction: column; min-width: 0; }
-.corr-3 .col-left  { flex: 0 0 clamp(290px, 24vw, 380px); max-width: none; }
-.corr-3 .col-mid   { flex: 0 0 clamp(290px, 24vw, 380px); max-width: none; }
-.corr-3 .col-right { flex: 1 1 720px; min-width: 720px; max-width: none; }
+.corr-3 .col-left  { flex: 0 0 clamp(310px, 23vw, 360px); max-width: none; }
+.corr-3 .col-mid   { flex: 0 0 clamp(200px, 15vw, 260px); max-width: none; }
+.corr-3 .col-right { flex: 1 1 0; min-width: 0; max-width: none; }
 
 .feat-row {
   display: flex;
@@ -569,7 +580,9 @@ nav a:hover { color:var(--accent); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
+.feat-actions .btn { white-space: nowrap; }
 
 /* Stack for small screens */
 @media (max-width: 1100px) {
@@ -887,11 +900,11 @@ nav a:hover { color:var(--accent); }
    Step pages (Explore / Train / Understand / Plan next)
    Same visual language as Home: soft header, rounded cards, pill buttons.
    ===================================================================== */
-.step-page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-5); }
+.step-page { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-5); }
 .page-head {
-  padding: clamp(1rem, 3vw, 1.75rem) clamp(1rem, 3vw, 2rem);
+  padding: clamp(0.75rem, 1.6vw, 1.1rem) clamp(1rem, 2.4vw, 1.75rem);
   border: 1px solid var(--color-primary-100);
-  border-radius: 20px;
+  border-radius: 16px;
   background: linear-gradient(135deg, #fbfdff 0%, var(--color-primary-50) 100%);
 }
 .page-head-amber {
@@ -908,7 +921,7 @@ nav a:hover { color:var(--accent); }
 }
 .page-head-amber .page-eyebrow { color: var(--color-accent-700); }
 .page-title { margin: 0; font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; letter-spacing: -0.01em; }
-.page-question { margin: var(--space-2) 0 0; max-width: 52rem; color: var(--color-gray-700); font-size: var(--font-size-lg); line-height: 1.5; }
+.page-question { margin: var(--space-1) 0 0; max-width: 60rem; color: var(--color-gray-700); font-size: var(--font-size-base); line-height: 1.45; }
 
 .step-card {
   padding: var(--space-5);
@@ -952,7 +965,20 @@ nav a:hover { color:var(--accent); }
 .field > label:first-child, .field legend { font-weight: 600; font-size: var(--font-size-sm); }
 fieldset.field label { margin-right: var(--space-3); }
 .field-help, .step-page .model-note { color: var(--color-gray-600); font-size: var(--font-size-sm); line-height: 1.45; }
-.settings-actions { grid-column: 1 / -1; }
+.settings-actions {
+  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-gray-200);
+  border-radius: 0 0 16px 16px;
+  background: rgba(255, 255, 255, 0.97);
+}
 .step-page .btn { border-radius: 999px; padding: 6px 14px; }
 .step-page .btn-sm { padding: 4px 12px; }
 .step-page .btn-primary { box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2); }
