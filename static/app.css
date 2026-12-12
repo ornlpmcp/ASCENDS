@@ -1036,7 +1036,7 @@ fieldset.field label { margin-right: var(--space-3); }
 
 /* Interactive charts: the PNG stays as a fallback until Plotly has drawn. */
 .js-chart { width: 100%; min-height: 0; }
-.js-chart.chart-done { min-height: 380px; }
+.js-chart.chart-done { min-height: 300px; }
 .chart-ready .chart-fallback { display: none; }
 .chart-only:not(.chart-ready) { display: none; }
 
@@ -1105,3 +1105,25 @@ fieldset.field label { margin-right: var(--space-3); }
 .mission-reveal { margin: 8px 0; }
 .mission-reveal summary { cursor: pointer; color: #92400e; }
 .mission-foot { font-size: 0.85rem; margin: 6px 0 0; }
+
+/* ======================================================================
+   Laptop screens (768–860 px tall): keep the main action on the first screen.
+   ====================================================================== */
+.data-preview > summary { cursor: pointer; margin: var(--space-2) 0; color: var(--color-primary-700); font-weight: 600; }
+
+@media (max-height: 860px) {
+  .tabs { padding-top: 4px; padding-bottom: 4px; }
+  .container { padding-top: 0.6rem; }
+  .step-page { gap: var(--space-3); }
+  .page-head { padding: 0.55rem 1.1rem; border-radius: 12px; }
+  .page-eyebrow { display: inline; margin: 0 0.6rem 0 0; }
+  .page-title { display: inline; font-size: 1.35rem; }
+  .page-question { margin-top: 2px; font-size: var(--font-size-sm); }
+  .step-card { padding: var(--space-4); }
+  .step-card-title { margin-bottom: var(--space-3); }
+  .settings-actions { margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding: var(--space-2) var(--space-4); }
+
+  .home-hero { padding: 1.25rem 2rem; gap: var(--space-5); }
+  .home-title { font-size: clamp(1.6rem, 3vw, 2.3rem); }
+  .home-loop svg { max-width: 280px; }
+}

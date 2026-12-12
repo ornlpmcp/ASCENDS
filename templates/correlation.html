@@ -68,6 +68,8 @@
               </div>
             {% endif %}
           {% endif %}
+          <details class="data-preview" {% if not target %}open{% endif %}>
+          <summary>First rows of the table</summary>
           <div class="table-wrap table-scroll-sm">
             {% if preview_headers %}
               <table class="table">
@@ -92,6 +94,7 @@
               <div class="placeholder-pad"><em>Table preview will appear here…</em></div>
             {% endif %}
           </div>
+          </details>
         </div>
       </div>
     </div>
@@ -237,9 +240,7 @@
               <label><input type="checkbox" name="metrics" value="dcor" checked> dCor</label>
             </div>
             <div class="toolbar inline">
-              <label><strong>Top-K:</strong></label>
-              <input type="number" class="input" name="top_k" min="1" step="1" placeholder="(all)">
-              <label class="ml-4"><strong>Task:</strong></label>
+              <label><strong>Task:</strong></label>
               <label>
                 <input type="radio" name="task" value="r" {% if current_task is not defined or current_task != 'c' %}checked{% endif %}> Regression
               </label>
@@ -257,8 +258,6 @@
               {% if chart_url and ws_id and target and inputs %}
                 <a class="btn btn-sm btn-primary" href="/train?ws_id={{ ws_id }}">Next: Train a model &rarr;</a>
               {% endif %}
-              <button class="btn btn-sm" type="button" disabled>Use Top-K as Inputs</button>
-              <select class="select" id="avail-chart-list"><option>Charts appear after run.</option></select>
             </div>
           </form>
           {% if notice and not notices %}<div class="notice notice-info">{{ notice }}</div>{% endif %}

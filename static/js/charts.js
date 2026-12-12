@@ -29,8 +29,14 @@
     modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines"]
   };
 
+  // Plotly's default 450 px fills most of a laptop screen; scale with the window.
+  function chartHeight() {
+    return Math.round(Math.max(300, Math.min(450, window.innerHeight * 0.5)));
+  }
+
   function layout(title, xTitle, yTitle, extra) {
     var out = {
+      height: chartHeight(),
       title: { text: title, font: { size: 14 }, x: 0.01, xanchor: "left", y: 0.98, yanchor: "top" },
       margin: { l: 64, r: 16, t: 56, b: 56 },
       xaxis: { title: { text: xTitle }, zeroline: false, automargin: true },

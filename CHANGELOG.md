@@ -9,6 +9,11 @@
 - Explore: the three panes fit the window without a sideways scrollbar, the page returns to where you clicked after each column change or run, and "Next: Train a model" appears once correlations are shown.
 - Home: practice datasets come right after the introduction.
 - Plan next starts with the most recently saved model selected.
+- Laptop screens (768–860 px tall): a one-line page header, a shorter Home introduction, charts sized to the window, and the first rows of the data table folded away once a target is set, so the main button is on the first screen.
+
+### Removed
+
+- Explore: the Top-K box, the unused "Use Top-K as Inputs" button, and the empty chart list.
 
 ### Fixed
 
