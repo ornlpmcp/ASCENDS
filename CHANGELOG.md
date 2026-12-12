@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- New philosophy and home page: practice datasets with a question to answer, an experiment-loop diagram, and a checklist for bringing your own data.
+- Every result is compared with a baseline (always predict the training mean, or the most common class) in the GUI, CLI, metrics.csv, and the report.
+- Data check on the Train page: missing values, ID-like, constant and text inputs, rare extreme values, duplicate rows, too few rows per input, class imbalance, and targets that look like the wrong task.
+- Predict (GUI and CLI) reports columns matched ignoring case and columns the model ignores.
+- Model picker explains when to use each model and only lists models valid for the chosen task.
+
+### Changed
+
+- Model lineup: random forest, linear/logistic, ridge (auto-tuned), gradient boosting, Gaussian process, and k-nearest neighbors. Lasso, elastic net, SVR, and XGBoost leave the menu but old saved runs still load; the CLI warns when one is used.
+- GUI and CLI share one cross-validation policy (5 folds on training rows, stratified for classification) and default seed 42, so the same data gives the same numbers in both.
+- Correlation scores come from one core implementation shared by the GUI and CLI; mutual information is now repeatable.
+- Task names (r/c, regression/classification and aliases) are read the same way everywhere.
+- examples/iris.csv no longer contains the 12 rows of examples/iris_test.csv, so the prediction example uses unseen data (138 training rows).
+
+### Fixed
+
+- Report insights were dropped when metric names were upper-case, and good results such as "no significant overfitting" were flagged as warnings.
+- Iris got no cross-validation in the GUI.
+- Confusion matrices for single-class test splits warned and could mislabel axes.
+- Skipped steps (ROC-AUC, previews, SHAP tables, run listing) are logged instead of failing silently.
+
 ## [0.9.0] - 2026-07-15
 
 ### Added

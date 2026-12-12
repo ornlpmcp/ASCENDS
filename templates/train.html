@@ -195,7 +195,8 @@
                         <em>Test</em> —
                         {% for k, v in metrics_test.items() %}
                           <abbr title="{{ metric_help[k] if metric_help and metric_help.get(k) else '' }}">{{ k }}</abbr>={{ "%.4f"|format(v|float) }}
-                          {% if metric_interpretation and metric_interpretation.metrics.get(k) %}
+                          {# Scale-dependent metrics (MAE, RMSE) have no verdict on their own; the Baseline line gives them meaning. #}
+                          {% if metric_interpretation and metric_interpretation.metrics.get(k) and metric_interpretation.metrics[k].label != 'N/A' %}
                             <span class="metric-badge metric-badge-{{ metric_interpretation.metrics[k].label|lower }}">{{ metric_interpretation.metrics[k].label }}</span>
                           {% endif %}
                           {% if not loop.last %}, {% endif %}
