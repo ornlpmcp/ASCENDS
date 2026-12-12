@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import json
 import re
 from datetime import datetime
@@ -9,6 +11,8 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 RUNS_DIR = Path("runs")
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
@@ -51,8 +55,8 @@ def list_saved_runs() -> list[dict[str, Any]]:
         try:
             if manifest_path.exists():
                 item.update(json.loads(manifest_path.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not read saved-run manifest %s: %s", manifest_path, exc)
 
         if metrics_path.exists():
             try:
@@ -67,7 +71,7 @@ def list_saved_runs() -> list[dict[str, Any]]:
                                 item["metrics"][column] = float(row.get(column, float("nan")))
                             except Exception:
                                 item["metrics"][column] = row.get(column)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Could not read saved-run metrics %s: %s", metrics_path, exc)
         out.append(item)
     return out

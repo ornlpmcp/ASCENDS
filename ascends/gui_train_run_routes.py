@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from datetime import datetime
 from math import sqrt
 from pathlib import Path
@@ -56,6 +58,8 @@ from ascends.gui_messages import (
     stratify_disabled_message,
 )
 from ascends.gui_plotting import save_confusion_plot, save_parity_plot
+
+logger = logging.getLogger(__name__)
 
 
 def _make_regressor(key: str, seed: Optional[int] = 42):
@@ -352,8 +356,8 @@ def create_train_run_router(
                     if len(classes) == 2 and hasattr(estm, "predict_proba"):
                         y_proba = estm.predict_proba(X_eval)
                         out["ROC_AUC"] = roc_auc_score(y_true, y_proba[:, 1])
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("ROC-AUC was skipped: %s", exc)
                 return out
 
             ctx["metrics_train"] = _metrics_clf(y_train, y_pred_train, est, X_train)

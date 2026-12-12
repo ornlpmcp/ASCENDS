@@ -188,8 +188,8 @@ def train_model(
                 test_metrics["roc_auc"] = float(
                     roc_auc_score(y_test, est.predict_proba(X_test)[:, 1])
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("ROC-AUC was skipped: %s", exc)
         result["test_metrics"] = test_metrics
         result["train_metrics"] = train_metrics
         y_base = baseline_predictions(y_train, len(y_test), task)

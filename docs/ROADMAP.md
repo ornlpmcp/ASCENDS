@@ -95,7 +95,7 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
 
 - [x] **P1-15 Promote correlation logic to `core`** — Move computation out of `gui_correlation_routes.py` and share it with the CLI. *(carried over from v0.5.0 / TODO)*
 - [x] **P1-16 Unify task representation** — Apply `canonicalize_task()` at every entry point (server and CLI). *(carried over from v0.5.0)*
-- [ ] **P1-17 Replace silent exception handling** — 27 bare `except Exception:` blocks; log a warning instead of passing silently. *(carried over from v0.4.x)*
+- [x] **P1-17 Replace silent exception handling** — 27 bare `except Exception:` blocks; log a warning instead of passing silently. *(carried over from v0.4.x)*
 - [x] **P1-18 Confusion matrix label warning** — Pass the full label set so single-class test splits do not warn (seen in `test_split_cv_reliability.py`).
 
 ---

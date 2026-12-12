@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import json
 import time
 from pathlib import Path
@@ -20,6 +22,8 @@ from ascends.core.explain import (
     save_importance_plot,
 )
 from ascends.gui_plotting import train_img_dir
+
+logger = logging.getLogger(__name__)
 
 
 def _prepare_shap_frame(
@@ -81,8 +85,8 @@ def _add_shap_table(ctx: dict[str, Any], ws_dir: Path) -> None:
     try:
         df_shap = pd.read_csv(shap_csv).head(10)
         ctx["shap_rows"] = df_shap.values.tolist()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
 
 
 def create_shap_router(

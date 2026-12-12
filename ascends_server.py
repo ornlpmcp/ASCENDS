@@ -307,8 +307,8 @@ async def train_page(request: Request, ws_id: Optional[str] = None) -> HTMLRespo
             try:
                 df_shap = pd.read_csv(shap_csv).head(10)
                 ctx["shap_rows"] = df_shap.values.tolist()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
     # Always include saved runs for the bottom-right pane
     ctx["saved_runs"] = _list_saved_runs()
     return templates.TemplateResponse("train.html", ctx)

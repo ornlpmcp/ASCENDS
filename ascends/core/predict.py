@@ -42,9 +42,10 @@ def _load_manifest(run_dir: str) -> dict[str, Any]:
     try:
         import json
 
-        with open(manifest_path) as f:
+        with open(manifest_path, encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Could not read manifest %s: %s", manifest_path, exc)
         return {}
 
 

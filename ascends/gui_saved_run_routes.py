@@ -133,8 +133,8 @@ def _render_report_html(
         try:
             importance_df = pd.read_csv(shap_csv)
             importance_rows = importance_df.head(15).values.tolist()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not read SHAP importance %s: %s", shap_csv, exc)
 
     target_values = None
     if task in ("r", "regression"):
@@ -143,8 +143,8 @@ def _render_report_html(
             if csv_path:
                 df_tmp = pd.read_csv(csv_path, usecols=[target])
                 target_values = df_tmp[target].dropna().tolist()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not read target values for the report: %s", exc)
 
     baseline_metrics = dict(rec.get("metrics_baseline") or {})
     raw_insights = interpret_run(
@@ -312,8 +312,8 @@ def create_saved_run_router(
                 shutil.copyfile(confusion_img, out_dir / "confusion.png")
             if shap_img.exists():
                 shutil.copyfile(shap_img, out_dir / "shap_importance.png")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not copy plots into the saved run: %s", exc)
 
         try:
             _generate_report(

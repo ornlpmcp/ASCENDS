@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any, Callable, Optional
 from uuid import uuid4
@@ -28,6 +29,8 @@ from ascends.gui_messages import (
 from ascends.core.correlation import compute_correlations
 from ascends.utils.validation import task_code
 from ascends.gui_plotting import plot_metric_bars
+
+logger = logging.getLogger(__name__)
 
 PREVIEW_NROWS = 5
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -127,8 +130,8 @@ def _add_preview(ctx: dict[str, Any], csv_path: str | None, nrows: int = PREVIEW
         ctx["preview_rows"] = df_preview.astype(object).where(pd.notnull(df_preview), None).values.tolist()
         df_summary = pd.read_csv(csv_path)
         ctx["data_summary"] = summarize_dataframe(df_summary)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Data preview was skipped for %s: %s", csv_path, exc)
 
 
 def _add_non_ascii_notice(ctx: dict[str, Any], columns) -> None:
@@ -192,8 +195,8 @@ def create_correlation_router(
                     if top_k and top_k > 0:
                         dfm = dfm.head(top_k)
                     metric_rows = dfm.values.tolist()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Correlation table could not be rebuilt: %s", exc)
             ctx.update(
                 {
                     "available_metrics": available,

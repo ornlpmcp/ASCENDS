@@ -5,9 +5,13 @@ Designed to be replaced or augmented by an LLM layer later if needed.
 """
 
 from __future__ import annotations
+
+import logging
 from typing import Any, Dict, List, Optional
 
 from ascends.utils.validation import canonicalize_task
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -261,8 +265,8 @@ def interpret_feature_importance(importance_df: Any) -> Optional[str]:
                 f'The model relies heavily on "{top_name}" ({top_ratio:.0%} of total importance). '
                 "Verify this is expected and not a data leakage issue."
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Feature-importance check was skipped: %s", exc)
     return None
 
 
