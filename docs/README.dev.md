@@ -156,20 +156,11 @@ Outputs:
 
 Note: `uv` is required on the build machine but is not copied into the release bundle. Linux self-contained bundles are intentionally not supported right now; Linux power users should use `uv sync` or a dedicated conda environment instead.
 
-Bundle usage on target machine:
+Bundle layout (P5-07): the unzipped folder holds only `Start ASCENDS.command` (macOS) or `Start ASCENDS.bat` (Windows) and `START HERE.txt`. Everything else is in `app/`: the Python runtime, `ASCENDS/` with the packages, and the other launchers (`launch_gui.sh`, `launch_cli.sh`, `launch_gui.bat`, `launch_cli.bat`, `launch_gui.ps1`).
 
-```bash
-# macOS
-open ./launch_gui.command
+The build runs `bundle/finish_bundle.py` with the bundled Python. It removes test suites, caches, and type stubs from site-packages, precompiles everything as unchecked-hash `.pyc` (zip extraction resets file times, so timestamp-checked `.pyc` would be recompiled on every launch), and imports the app to prove nothing needed was removed. To build without a fresh download, set `ASCENDS_BUILD_UV_CACHE` to an existing uv cache.
 
-# Linux
-uv run ascends gui
-```
-
-Windows launchers are also generated:
-
-- `launch_gui.bat` / `launch_cli.bat`
-- `launch_gui.ps1`
+The end-user guide is [INSTALL.md](INSTALL.md).
 
 ## Known Status
 

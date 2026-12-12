@@ -4,6 +4,9 @@
 
 ### Added
 
+- Korean and Western Excel CSV files (cp949, cp1252, UTF-8 with BOM) load in the GUI and CLI; uploads are stored as UTF-8.
+- `docs/INSTALL.md`: first-time install and launch guide for Windows and macOS, including the one-time SmartScreen and Gatekeeper prompts.
+- CI also runs on Windows.
 - Missions: nine 10–15 minute guided tasks (overfit on purpose, catch a leak, when accuracy lies, question the top feature, plan the next three experiments, and more). A mission opens its dataset and keeps a checklist on every step page; "What to look for" stays hidden until asked for. Matching lab walkthroughs in `tutorials/`.
 - Data cards: every bundled dataset has `<name>.card.json` with source, license, citation, column units and meanings, and teaching notes, shown on the Home page, at `/data/<kind>`, and in Explore.
 - New practice datasets (CC BY 4.0, UCI): concrete compressive strength, airfoil self-noise, building energy efficiency, and AI4I machine failure (imbalanced: 3.4% failures).
@@ -29,6 +32,8 @@
 
 ### Changed
 
+- Bundles: the unzipped folder now holds only **Start ASCENDS** and `START HERE.txt`; everything else is in `app/`. Python files are precompiled at build time, and test suites and caches are removed from the package environment.
+- Saved runs are kept next to the app (`runs/` beside `workspace/`) instead of the folder ASCENDS was started from; `ASCENDS_RUNS_DIR` overrides.
 - Concrete strength replaces Boston housing as the sample regression dataset. Boston stays as a lesson on questioning inputs (its `b` column is racially derived).
 - F1, precision, and recall are macro averages (every class counts equally). Weighted averages let an always-majority baseline look good on imbalanced data. Scores from earlier saved runs are not comparable.
 - One verdict scale (Worse than baseline / Weak / Moderate / Good / Very good / Suspiciously perfect) on the Train page, Understand page, report, and CLI.
@@ -150,6 +155,7 @@
 
 ### Removed
 
+- The `/ui-lab` page and the TypeScript/Tailwind proof of concept, plus empty stub templates and stylesheets.
 - Removed the duplicate "Switch View" SHAP control from the Train page.
 
 ## [0.6.0] - 2026-05-22

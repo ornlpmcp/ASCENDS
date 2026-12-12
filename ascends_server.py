@@ -314,12 +314,6 @@ async def start_sample(kind: Optional[str] = Form(None), mission: Optional[str] 
     )
     return RedirectResponse(url=f"/correlation?ws_id={quote(ws_id)}", status_code=303)
 
-@app.get("/ui-lab", response_class=HTMLResponse)
-async def ui_lab(request: Request) -> HTMLResponse:
-    """TS + utility-first UI proof page."""
-    return templates.TemplateResponse("ui_lab.html", {"request": request})
-
-
 # Replace /train GET with context that loads manifest using ws_id or cookie
 # Replace the /train GET to load manifest by ws_id (from query or cookie)
 # Replace the /train GET with a version that logs what it sees

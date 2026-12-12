@@ -45,17 +45,9 @@ All processing runs locally — no data leaves your machine.
 
 ## For End Users — Portable Bundle
 
-Download the archive for your platform from the Releases page, unpack it anywhere, and run:
+Download the zip for your platform from the Releases page, unzip it anywhere, and double-click **Start ASCENDS** (Windows and macOS). The browser opens at `http://127.0.0.1:7777`. Linux: use the developer setup below.
 
-| Platform | Launcher |
-|----------|----------|
-| Windows | Double-click `launch_gui.bat` |
-| macOS | Double-click `launch_gui.command` |
-| Linux | Use the developer setup below |
-
-The browser opens automatically at `http://127.0.0.1:7777`.
-
-> **First launch on Windows/macOS** may take 1–2 minutes while math libraries compile. Subsequent launches are fast.
+First-time users, including the one-time Windows SmartScreen and macOS Gatekeeper prompts: see **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 The Windows and macOS bundles include Python and the package environment. End users do not need Python or `uv`.
 

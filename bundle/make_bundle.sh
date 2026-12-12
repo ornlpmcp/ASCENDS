@@ -25,7 +25,10 @@ esac
 ARCH_TAG="$(echo "$ARCH_RAW" | tr '[:upper:]' '[:lower:]')"
 
 BUNDLE_NAME="ASCENDS-v${VERSION_TAG}-${DATE_TAG}-${OS_TAG}-${ARCH_TAG}"
-BUNDLE_ROOT="$DIST_DIR/$BUNDLE_NAME"
+# Layout: the unzipped folder holds only the launcher and START HERE.txt;
+# everything else lives in app/.
+TOP_ROOT="$DIST_DIR/$BUNDLE_NAME"
+BUNDLE_ROOT="$TOP_ROOT/app"
 BUNDLE_APP="$BUNDLE_ROOT/ASCENDS"
 ARCHIVE_PATH="$DIST_DIR/${BUNDLE_NAME}.zip"
 
@@ -37,12 +40,12 @@ fi
 
 echo "[ASCENDS] Building portable bundle: $BUNDLE_NAME"
 mkdir -p "$DIST_DIR"
-rm -rf "$BUNDLE_ROOT"
+rm -rf "$TOP_ROOT" "$ARCHIVE_PATH"
 mkdir -p "$BUNDLE_APP"
 
 # ── Copy source files ─────────────────────────────────────────────────────────
 echo "[ASCENDS] Copying project files..."
-for d in ascends templates static examples tutorials; do
+for d in ascends templates static examples tutorials docs; do
   if [[ -d "$ROOT_DIR/$d" ]]; then
     cp -R "$ROOT_DIR/$d" "$BUNDLE_APP/"
   fi
@@ -88,8 +91,11 @@ fi
 
 # ── Pre-build venv using build-machine uv ─────────────────────────────────────
 echo "[ASCENDS] Pre-building virtual environment (speeds up first launch)..."
-BUILD_UV_CACHE="$DIST_DIR/.uv-build-cache"
-rm -rf "$BUILD_UV_CACHE"
+# A fresh cache by default; set ASCENDS_BUILD_UV_CACHE to reuse one (for example offline).
+BUILD_UV_CACHE="${ASCENDS_BUILD_UV_CACHE:-$DIST_DIR/.uv-build-cache}"
+if [[ -z "${ASCENDS_BUILD_UV_CACHE:-}" ]]; then
+  rm -rf "$BUILD_UV_CACHE"
+fi
 mkdir -p "$BUILD_UV_CACHE"
 pushd "$BUNDLE_APP" >/dev/null
 UV_CACHE_DIR="$BUILD_UV_CACHE" UV_LINK_MODE=copy "$UV_BIN" "${UV_SYNC_ARGS[@]}"
@@ -136,6 +142,14 @@ if [[ "$OS_TAG" == "macOS" ]]; then
   fi
 fi
 
+# ── Slim and precompile (tests and caches out, unchecked-hash .pyc in) ───────
+echo "[ASCENDS] Slimming and precompiling..."
+BUNDLED_PY="$(find "$BUNDLE_ROOT/python/bin" -maxdepth 1 -name 'python3*' -type f | head -n 1)"
+PYTHONHOME="$BUNDLE_ROOT/python" "$BUNDLED_PY" "$ROOT_DIR/bundle/finish_bundle.py" "$BUNDLE_ROOT"
+if [[ -z "${ASCENDS_BUILD_UV_CACHE:-}" ]]; then
+  rm -rf "$BUILD_UV_CACHE"
+fi
+
 # ── Bundle metadata ───────────────────────────────────────────────────────────
 cat > "$BUNDLE_ROOT/bundle-meta.txt" <<EOF
 name=$BUNDLE_NAME
@@ -162,6 +176,7 @@ fi
 unset PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE
 unset VIRTUAL_ENV CONDA_DEFAULT_ENV CONDA_PREFIX CONDA_PYTHON_EXE
 export PYTHONNOUSERSITE=1
+# .pyc files are precompiled at build time; do not write more next to them.
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="\$ROOT_DIR/ASCENDS/.venv/lib/python${PY_VERSION}/site-packages"
 export PYTHONHOME="\$ROOT_DIR/python"
@@ -192,6 +207,7 @@ fi
 unset PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE
 unset VIRTUAL_ENV CONDA_DEFAULT_ENV CONDA_PREFIX CONDA_PYTHON_EXE
 export PYTHONNOUSERSITE=1
+# .pyc files are precompiled at build time; do not write more next to them.
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="\$ROOT_DIR/ASCENDS/.venv/lib/python${PY_VERSION}/site-packages"
 export PYTHONHOME="\$ROOT_DIR/python"
@@ -204,46 +220,40 @@ exec "\$PYTHON_BIN" -c "import sys; sys.argv[0]='ascends'; from ascends.cli impo
 EOF
 
 chmod +x "$BUNDLE_ROOT/launch_gui.sh" "$BUNDLE_ROOT/launch_cli.sh"
-if [[ "$OS_TAG" == "macOS" ]]; then
-  cp "$BUNDLE_ROOT/launch_gui.sh" "$BUNDLE_ROOT/launch_gui.command"
-  chmod +x "$BUNDLE_ROOT/launch_gui.command"
-fi
+# The one launcher beginners see, at the top of the unzipped folder.
+cat > "$TOP_ROOT/Start ASCENDS.command" <<'EOF'
+#!/usr/bin/env bash
+# Double-click to start ASCENDS. Close this window to stop it.
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/app/launch_gui.sh" "$@"
+EOF
+chmod +x "$TOP_ROOT/Start ASCENDS.command"
 
-# ── README-BUNDLE.txt ─────────────────────────────────────────────────────────
-cat > "$BUNDLE_ROOT/README-BUNDLE.txt" <<EOF
-ASCENDS Portable Bundle v${VERSION_TAG}
-=====================================
+# ── START HERE.txt ────────────────────────────────────────────────────────────
+cat > "$TOP_ROOT/START HERE.txt" <<EOF
+ASCENDS ${VERSION_TAG} for ${OS_TAG} (${ARCH_TAG})
+==========================================
 
-No Python or uv installation required.
+1. Double-click "Start ASCENDS".
+   The first time, macOS may say it cannot verify the developer.
+   Then right-click "Start ASCENDS", choose Open, and click Open again.
+   (Or: System Settings > Privacy & Security > Open Anyway.)
+2. A Terminal window opens and your browser shows ASCENDS at
+   http://127.0.0.1:7777 . Keep the Terminal window open while you work.
+3. To stop ASCENDS, close the Terminal window.
 
-QUICK START
------------
-1. Unzip this archive anywhere on your machine.
-2. macOS: double-click launch_gui.command
-   Linux: run ./launch_gui.sh
-3. Your browser should open automatically at http://127.0.0.1:7777
+Nothing is installed and no internet connection is needed.
+Your saved runs are kept in app/ASCENDS/runs. Keep that folder when you
+move to a newer version.
 
-NOTES
------
-- First launch may take 1-2 minutes while the environment is verified.
-- Subsequent launches are fast.
-- This bundle is ${OS_TAG} (${ARCH_TAG}).
-- For CLI use: ./launch_cli.sh --help
-- macOS may show a first-run security warning for downloaded unsigned scripts.
+Full guide: app/ASCENDS/docs/INSTALL.md
+Command line: app/launch_cli.sh --help
 EOF
 
 # ── Create archive ────────────────────────────────────────────────────────────
-if [[ -f "$ARCHIVE_PATH" ]]; then
-  N=2
-  while [[ -f "$DIST_DIR/${BUNDLE_NAME}-${N}.zip" ]]; do
-    N=$((N + 1))
-  done
-  ARCHIVE_PATH="$DIST_DIR/${BUNDLE_NAME}-${N}.zip"
-fi
-
 echo "[ASCENDS] Creating archive: $ARCHIVE_PATH"
 python3 - "$DIST_DIR" "$BUNDLE_NAME" "$ARCHIVE_PATH" <<'PY'
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -255,7 +265,8 @@ root = dist_dir / bundle_name
 with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
     for path in root.rglob("*"):
         rel = path.relative_to(dist_dir)
-        info = zipfile.ZipInfo(str(rel))
+        # Keep file times (ZipInfo defaults to 1980).
+        info = zipfile.ZipInfo(str(rel), date_time=time.localtime(path.lstat().st_mtime)[:6])
         stat_result = path.lstat()
         mode = stat_result.st_mode
         info.external_attr = (mode & 0xFFFF) << 16
@@ -272,5 +283,6 @@ PY
 
 echo ""
 echo "[ASCENDS] Bundle complete!"
-echo "  Directory : $BUNDLE_ROOT"
-echo "  Archive   : $ARCHIVE_PATH"
+echo "  Directory : $TOP_ROOT"
+echo "  Archive   : $ARCHIVE_PATH ($(du -h "$ARCHIVE_PATH" | cut -f1))"
+echo "  On disk   : $(du -sh "$TOP_ROOT" | cut -f1)"

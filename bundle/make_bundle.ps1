@@ -13,18 +13,22 @@ $VersionMatch = [regex]::Match($PyprojectText, '(?m)^version\s*=\s*"([^"]+)"')
 $VersionTag = if ($VersionMatch.Success) { $VersionMatch.Groups[1].Value } else { "0.0.0" }
 
 $BundleName = "ASCENDS-v$VersionTag-$DateTag-$OsTag-$ArchTag"
-$BundleRoot = Join-Path $DistDir $BundleName
+# Layout: the unzipped folder holds only the launcher and START HERE.txt;
+# everything else lives in app\.
+$TopRoot = Join-Path $DistDir $BundleName
+$BundleRoot = Join-Path $TopRoot "app"
 $BundleApp  = Join-Path $BundleRoot "ASCENDS"
 $ArchivePath = Join-Path $DistDir "$BundleName.zip"
 
 Write-Host "[ASCENDS] Building portable bundle: $BundleName"
 New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
-if (Test-Path $BundleRoot) { Remove-Item -Recurse -Force $BundleRoot }
+if (Test-Path $TopRoot) { Remove-Item -Recurse -Force $TopRoot }
+if (Test-Path $ArchivePath) { Remove-Item -Force $ArchivePath }
 New-Item -ItemType Directory -Force -Path $BundleApp | Out-Null
 
-# ── Copy source files ───────────────────────────────────────────────────────
+# -- Copy source files -------------------------------------------------------
 Write-Host "[ASCENDS] Copying project files..."
-$DirsToCopy = @("ascends", "templates", "static", "examples", "tutorials")
+$DirsToCopy = @("ascends", "templates", "static", "examples", "tutorials", "docs")
 foreach ($d in $DirsToCopy) {
   $src = Join-Path $RootDir $d
   if (Test-Path $src) {
@@ -47,7 +51,7 @@ foreach ($f in $FilesToCopy) {
   }
 }
 
-# ── Find uv.exe for build-time environment creation ─────────────────────────
+# -- Find uv.exe for build-time environment creation -------------------------
 Write-Host "[ASCENDS] Locating uv.exe..."
 $UvExe = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $UvExe) {
@@ -56,7 +60,7 @@ if (-not $UvExe) {
 }
 Write-Host "[ASCENDS] Using uv.exe for build only: $UvExe"
 
-# ── Pre-build venv (installs all packages into .venv\Lib\site-packages) ──────
+# -- Pre-build venv (installs all packages into .venv\Lib\site-packages) ------
 Write-Host "[ASCENDS] Pre-building virtual environment..."
 Push-Location $BundleApp
 try {
@@ -65,7 +69,7 @@ try {
   Pop-Location
 }
 
-# ── Bundle the Python distribution so the launcher is fully self-contained ───
+# -- Bundle the Python distribution so the launcher is fully self-contained ---
 # pyvenv.cfg bakes in an absolute 'home' path that won't exist on other PCs.
 # Fix: copy the Python distribution alongside the bundle and run python.exe
 # directly, bypassing the venv stub entirely.
@@ -82,7 +86,16 @@ if (-not $PythonHome -or -not (Test-Path $PythonHome)) {
 Write-Host "[ASCENDS] Bundling Python from: $PythonHome"
 Copy-Item -Recurse -Force -Path $PythonHome -Destination (Join-Path $BundleRoot "python")
 
-# ── Write bundle metadata ────────────────────────────────────────────────────
+# -- Slim and precompile (tests and caches out, unchecked-hash .pyc in) -------
+Write-Host "[ASCENDS] Slimming and precompiling..."
+$BundledPy = Join-Path $BundleRoot "python\python.exe"
+& $BundledPy (Join-Path $RootDir "bundle\finish_bundle.py") $BundleRoot
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "[ASCENDS] ERROR: slimming or the import check failed." -ForegroundColor Red
+  exit 1
+}
+
+# -- Write bundle metadata ----------------------------------------------------
 @"
 name=$BundleName
 version=$VersionTag
@@ -91,7 +104,7 @@ arch=$ArchTag
 timestamp=$Ts
 "@ | Set-Content -Path (Join-Path $BundleRoot "bundle-meta.txt") -Encoding UTF8
 
-# ── Write launch_gui.bat (cmd.exe — primary launcher) ───────────────────────
+# -- Write launch_gui.bat (cmd.exe - primary launcher) -----------------------
 # Uses bundled python\python.exe directly (bypasses venv stub + pyvenv.cfg).
 # PYTHONPATH points to the pre-built site-packages so all deps are found.
 @'
@@ -100,6 +113,7 @@ setlocal
 chcp 65001 >nul
 set "ROOT=%~dp0"
 REM Isolate from user's Python environment (v0.8.2 fix)
+REM .pyc files are precompiled at build time; do not write more next to them.
 set "PYTHONPATH="
 set "PYTHONHOME="
 set "PYTHONSTARTUP="
@@ -123,7 +137,7 @@ echo.
 "%ROOT%python\python.exe" -c "import sys; sys.argv[0]='ascends'; from ascends.cli import app; app()" gui --no-reload --open-browser %*
 '@ | Set-Content -Path (Join-Path $BundleRoot "launch_gui.bat") -Encoding ASCII
 
-# ── Write launch_gui.ps1 (optional PowerShell launcher) ─────────────────────
+# -- Write launch_gui.ps1 (optional PowerShell launcher) ---------------------
 @'
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -138,6 +152,7 @@ $env:CONDA_PREFIX = $null
 $env:PYTHONNOUSERSITE = "1"
 $env:PYTHONDONTWRITEBYTECODE = "1"
 $env:PYTHONPATH = Join-Path $Root "ASCENDS\.venv\Lib\site-packages"
+$env:PYTHONUTF8 = "1"
 $env:NUMBA_CACHE_DIR = Join-Path $env:TEMP "nc"
 if (-not (Test-Path $env:NUMBA_CACHE_DIR)) { New-Item -ItemType Directory -Force -Path $env:NUMBA_CACHE_DIR | Out-Null }
 Set-Location (Join-Path $Root "ASCENDS")
@@ -146,13 +161,14 @@ $PyExe = Join-Path $Root "python\python.exe"
 & $PyExe -c "import sys; sys.argv[0]='ascends'; from ascends.cli import app; app()" "gui" "--no-reload" "--open-browser" @args
 '@ | Set-Content -Path (Join-Path $BundleRoot "launch_gui.ps1") -Encoding UTF8
 
-# ── Write launch_cli.bat ─────────────────────────────────────────────────────
+# -- Write launch_cli.bat -----------------------------------------------------
 @'
 @echo off
 setlocal
 chcp 65001 >nul
 set "ROOT=%~dp0"
 REM Isolate from user's Python environment (v0.8.2 fix)
+REM .pyc files are precompiled at build time; do not write more next to them.
 set "PYTHONPATH="
 set "PYTHONHOME="
 set "PYTHONSTARTUP="
@@ -168,39 +184,38 @@ cd /d "%ROOT%ASCENDS"
 "%ROOT%python\python.exe" -c "import sys; sys.argv[0]='ascends'; from ascends.cli import app; app()" %*
 '@ | Set-Content -Path (Join-Path $BundleRoot "launch_cli.bat") -Encoding ASCII
 
-# ── Write README-BUNDLE.txt ──────────────────────────────────────────────────
+# -- The one launcher beginners see, and START HERE.txt ----------------------
+@'
+@echo off
+REM Double-click to start ASCENDS. Close this window to stop it.
+call "%~dp0app\launch_gui.bat" %*
+'@ | Set-Content -Path (Join-Path $TopRoot "Start ASCENDS.bat") -Encoding ASCII
+
 @"
-ASCENDS Portable Bundle v$VersionTag
-=====================================
+ASCENDS $VersionTag for Windows ($ArchTag)
+==========================================
 
-No Python or uv installation required.
+1. Double-click "Start ASCENDS".
+   The first time, Windows may show "Windows protected your PC".
+   Click "More info", then "Run anyway".
+2. A black window opens and your browser shows ASCENDS at
+   http://127.0.0.1:7777 . Keep the black window open while you work.
+3. To stop ASCENDS, close the black window.
 
-QUICK START
------------
-1. Unzip this archive anywhere on your machine.
-2. Double-click launch_gui.bat  (or run it from cmd.exe)
-3. Your browser should open automatically at http://127.0.0.1:7777
+Nothing is installed and no internet connection is needed.
+Your saved runs are kept in app\ASCENDS\runs. Keep that folder when you
+move to a newer version.
 
-NOTES
------
-- No internet connection required — Python and all packages are included.
-- This bundle is Windows-only ($ArchTag).
-- For CLI use: launch_cli.bat --help
+Full guide: app\ASCENDS\docs\INSTALL.md
+Command line: app\launch_cli.bat --help
+"@ | Set-Content -Path (Join-Path $TopRoot "START HERE.txt") -Encoding ASCII
 
-"@ | Set-Content -Path (Join-Path $BundleRoot "README-BUNDLE.txt") -Encoding UTF8
-
-# ── Create zip archive ───────────────────────────────────────────────────────
-if (Test-Path $ArchivePath) {
-  $n = 2
-  while (Test-Path (Join-Path $DistDir "$BundleName-$n.zip")) { $n += 1 }
-  $ArchivePath = Join-Path $DistDir "$BundleName-$n.zip"
-}
-
+# -- Create zip archive -------------------------------------------------------
 Write-Host "[ASCENDS] Creating archive: $ArchivePath"
 $ArchiveParent = Split-Path -Parent $ArchivePath
 $ArchiveLeaf = Split-Path -Leaf $ArchivePath
-$BundleParent = Split-Path -Parent $BundleRoot
-$BundleLeaf = Split-Path -Leaf $BundleRoot
+$BundleParent = Split-Path -Parent $TopRoot
+$BundleLeaf = Split-Path -Leaf $TopRoot
 $TarExe = (Get-Command tar.exe -ErrorAction SilentlyContinue).Source
 if ($TarExe) {
   Write-Host "[ASCENDS] Using tar.exe for faster zip creation..."
@@ -212,14 +227,14 @@ if ($TarExe) {
   }
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ArchivePath) -or ((Get-Item $ArchivePath).Length -le 0)) {
     Write-Host "[ASCENDS] tar.exe failed; falling back to Compress-Archive..." -ForegroundColor Yellow
-    Compress-Archive -Path $BundleRoot -DestinationPath $ArchivePath -Force
+    Compress-Archive -Path $TopRoot -DestinationPath $ArchivePath -Force
   }
 } else {
   Write-Host "[ASCENDS] tar.exe not found; falling back to Compress-Archive..." -ForegroundColor Yellow
-  Compress-Archive -Path $BundleRoot -DestinationPath $ArchivePath -Force
+  Compress-Archive -Path $TopRoot -DestinationPath $ArchivePath -Force
 }
 
 Write-Host ""
 Write-Host "[ASCENDS] Bundle complete!" -ForegroundColor Green
-Write-Host "  Directory : $BundleRoot"
+Write-Host "  Directory : $TopRoot"
 Write-Host "  Archive   : $ArchivePath"

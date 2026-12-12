@@ -171,16 +171,17 @@ Goal: a student can learn the loop without a teacher in the room.
 
 ---
 
-## Phase 5 — Ship `Planned`
+## Phase 5 — Ship `In progress`
 
 - [ ] **P5-01 Validate bundles on clean machines** — Double-click launch on clean Windows and macOS; document Gatekeeper and SmartScreen prompts. *(carried over from v0.6.0 / TODO)*
-- [ ] **P5-02 Beginner install and launch guide** — One page for Windows and macOS first-time users. *(carried over from TODO)*
+- [x] **P5-02 Beginner install and launch guide** — One page for Windows and macOS first-time users. *(carried over from TODO)*
 - [ ] **P5-03 Bundle size** — Measured 2026-12-12: about 150 MB download / 510 MB on disk today. Targets: Windows ≤ 140 MB download; macOS (with MLX) ≤ 210 MB download. Strip `tests/` folders from site-packages (about 50 MB on disk) and caches; clean duplicate `dist` outputs. numba + llvmlite (about 127 MB on disk) stay while SHAP is used. Revisit the XGBoost dependency once no saved runs need it. *(carried over from TODO)*
 - [ ] **P5-07 Unzip-and-run packaging** — Beginners download one zip, unzip, and double-click one clearly named launcher.
   - Precompile Python bytecode at build time; launchers currently set `PYTHONDONTWRITEBYTECODE=1` with no precompiled `.pyc`, which likely recompiles on every launch. Measure startup before and after.
   - Keep the launcher folder clean: one launcher, one short "Start here" text, everything else in a subfolder.
   - Code signing: macOS Developer ID signing and notarization, Windows code-signing certificate, so Gatekeeper and SmartScreen do not block first launch. Until then, a screenshot guide for "right-click → Open" and "More info → Run anyway".
-- [ ] **P5-04 Remove dead front-end experiments** — `/ui-lab`, `static/ts/`, `static/css/tw-poc.css`, `static/js/ui-lab.js`, and stub files `static/css/app.css`, `templates/index.html`, `templates/table.html`. *(closes the TypeScript + Tailwind PoC from TODO)*
+  - Status 2026-12-12: layout, precompile, and the screenshot-free guide (docs/INSTALL.md, START HERE.txt) are in the build scripts. `bundle/finish_bundle.py` strips tests/caches/stubs, writes unchecked-hash `.pyc`, and import-checks the result. On a copy of the dev environment, importing the app took 2.6 s with precompiled files and 4.8–10.4 s without. Open: build and measure a real bundle (needs a fresh package download), and code signing.
+- [x] **P5-04 Remove dead front-end experiments** — `/ui-lab`, `static/ts/`, `static/css/tw-poc.css`, `static/js/ui-lab.js`, and stub files `static/css/app.css`, `templates/index.html`, `templates/table.html`. *(closes the TypeScript + Tailwind PoC from TODO)*
 - [ ] **P5-05 App factory** — Convert `ascends_server.py` wiring into an app factory if tests or packaging need it. *(carried over from v0.5.0)*
 - [ ] **P5-06 Windows readiness** — Audit done 2026-12-12; fix after Phases 1–4 so new code is covered too. Findings:
   - CSV files saved by Excel on Korean Windows are cp949 (Western: cp1252, or UTF-8 with BOM); pandas assumes UTF-8 and fails. Add one encoding-tolerant reader for every user CSV (GUI upload, GUI predict upload, CLI `--csv`, saved `csv_path`) and normalize uploads to UTF-8.
@@ -192,6 +193,7 @@ Goal: a student can learn the loop without a teacher in the room.
   - `RUNS_DIR = Path("runs")` depends on the working directory; launchers `cd` to the project root, but a shortcut started elsewhere would scatter runs.
   - CI runs only on Ubuntu; add `windows-latest` to the test matrix.
   - Done when: the CI suite passes on Windows, a cp949 CSV from Excel loads in GUI and CLI, and the bundle launches on a clean Windows machine (with P5-01).
+  - Status 2026-12-12: code fixes done on macOS. `ascends/utils/csv_io.py` reads UTF-8 (with or without BOM), cp949, and cp1252 at every entry point and stores uploads as UTF-8; cp1252 bytes that also decode as cp949 (such as "°C") are told apart by checking for KS X 1001 syllables. Explicit UTF-8 on file opens, CLI output never crashes on unencodable characters, `PYTHONUTF8=1` in all Windows launchers, ASCII-only `.ps1`/`.bat`, `.gitattributes`, reserved run names get a suffix, runs anchored to the app folder (`ASCENDS_RUNS_DIR` overrides), CI matrix includes `windows-latest`. Open: the first Windows CI run, and a clean-machine launch with P5-01.
 
 ---
 
