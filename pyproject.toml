@@ -18,6 +18,7 @@ dependencies = [
   "python-multipart>=0.0.20",
   "xgboost",
   "shap",
+  "mlx>=0.32.5 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
 ]
 
 [project.scripts]

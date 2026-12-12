@@ -153,7 +153,7 @@ Goal: a trained model helps the user choose the next experiment.
   - Advanced settings: layers, width, learning rate, epochs, ensemble size; sensible defaults for intermediate users.
   - Dependency: `mlx` with a marker for macOS arm64 only (about +50–80 MB download, +245 MB on disk, measured 2026-12-12). No PyTorch.
   - Done when: the same run works on a Mac GPU and on Windows CPU, the saved model predicts on both, and CV/baseline/SHAP behave as for other models.
-  - Status (2026-12-12): estimator, Advanced mode, live loss curve, and the CPU engine are done and tested; the saved model, CV, baseline, SHAP, learning curve, and Plan next work with it. The MLX engine is written but not yet run: `mlx` is not installed. Remaining: add the dependency, test on the Mac GPU, then on Windows CPU (with P5-06).
+  - Status (2026-12-12): done on macOS. MLX 0.32.5 (macOS arm64 only) trains on the GPU with the same accuracy as the CPU engine, and a GPU-trained model predicts where mlx cannot be imported. Measured: the CPU is faster below roughly 10,000 rows or width 128, so "Auto" picks the engine by job size and the UI says why. Remaining: run it on a real Windows machine (with P5-06).
 
 ---
 

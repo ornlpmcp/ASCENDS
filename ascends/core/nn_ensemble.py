@@ -7,7 +7,10 @@ uncertainty that Plan next uses to rank candidates.
 Engines:
 - "mlx": Apple MLX on the GPU (Apple Silicon, macOS 14+, ``mlx`` installed).
 - "cpu": scikit-learn MLP everywhere else.
-"auto" picks MLX when it is available.
+"auto" picks MLX only when the job is big enough for the GPU to win:
+measured on an M-series Mac (2026-12-12), scikit-learn's CPU MLP was faster
+for every dataset under ~10,000 rows or networks narrower than 128, because
+each small batch costs a GPU round trip. See ``GPU_WORK_THRESHOLD``.
 
 Whatever engine trains the networks, the weights are stored as NumPy arrays
 and prediction runs in NumPy, so a model trained on a Mac GPU predicts on any
@@ -17,6 +20,7 @@ machine without MLX.
 from __future__ import annotations
 
 import platform
+from functools import partial
 import time
 import warnings
 from typing import Any, Callable, Optional
@@ -53,15 +57,43 @@ def mlx_available() -> bool:
     return True
 
 
-def resolve_engine(engine: str) -> str:
-    if engine == "mlx" and not mlx_available():
-        raise RuntimeError(
-            "The MLX engine needs an Apple Silicon Mac with macOS 14+ and the mlx package. "
-            "Use engine='auto' or 'cpu'."
-        )
-    if engine in ("mlx", "cpu"):
-        return engine
-    return "mlx" if mlx_available() else "cpu"
+# rows × width² above which the GPU beat the CPU in our measurements
+# (10,000 rows × width 256 and 50,000 × 128 won; 20,000 × 64 tied).
+GPU_WORK_THRESHOLD = 2e8
+
+
+def resolve_engine(
+    engine: str, n_rows: Optional[int] = None, width: Optional[int] = None
+) -> str:
+    """The engine that will run: "mlx" or "cpu"."""
+    return engine_choice(engine, n_rows, width)[0]
+
+
+def engine_choice(
+    engine: str, n_rows: Optional[int] = None, width: Optional[int] = None
+) -> tuple[str, str]:
+    """(engine, one-line reason) for the GUI."""
+    if engine == "mlx":
+        if not mlx_available():
+            raise RuntimeError(
+                "The MLX engine needs an Apple Silicon Mac with macOS 14+ and the mlx package. "
+                "Use engine='auto' or 'cpu'."
+            )
+        return "mlx", "gPU chosen in the settings"
+    if engine == "cpu":
+        return "cpu", "cPU chosen in the settings"
+    if not mlx_available():
+        return "cpu", "no Apple GPU engine on this machine"
+    if n_rows is None or width is None:
+        return "mlx", "apple GPU available"
+    if n_rows * width * width >= GPU_WORK_THRESHOLD:
+        return "mlx", "large enough for the GPU to be faster"
+    return "cpu", "small job: the CPU is faster than the GPU here"
+
+
+def auto_batch_size(n_rows: int) -> int:
+    """32 for small tables, growing to 256 so large ones take fewer, fuller steps."""
+    return int(max(32, min(256, n_rows // 50)))
 
 
 # ---------------------------------------------------------------- NumPy forward
@@ -196,29 +228,48 @@ def _train_mlx(
             return nn.losses.cross_entropy(out, yb, reduction="mean")
         return nn.losses.mse_loss(out.squeeze(-1), yb, reduction="mean")
 
-    step = nn.value_and_grad(model, loss_fn)
+    grad_fn = nn.value_and_grad(model, loss_fn)
+    state = [model.state, optimizer.state]
+
+    # Compiled step: one fused GPU program per batch instead of many small kernels.
+    @partial(mx.compile, inputs=state, outputs=state)
+    def step(xb, yb):
+        loss, grads = grad_fn(model, xb, yb)
+        optimizer.update(model, grads)
+        return loss
+
+    @partial(mx.compile, inputs=state)
+    def evaluate(xb, yb):
+        return loss_fn(model, xb, yb)
+
     Xm = mx.array(X.astype(np.float32))
     Ym = mx.array(Y.astype(np.int32) if classify else Y.astype(np.float32).ravel())
+    if X_val is not None:
+        Xv = mx.array(X_val.astype(np.float32))
+        Yv = mx.array(Y_val.astype(np.int32) if classify else Y_val.astype(np.float32).ravel())
     rng = np.random.default_rng(seed)
     bs = min(batch_size, len(X))
+    starts = range(0, len(X) - bs + 1, bs)  # equal-sized batches keep the compiled shapes fixed
     train_curve: list[float] = []
     val_curve: list[float] = []
     for epoch in range(epochs):
         order = mx.array(rng.permutation(len(X)))
-        for start in range(0, len(X), bs):
+        for start in starts:
             idx = order[start : start + bs]
-            _, grads = step(model, Xm[idx], Ym[idx])
-            optimizer.update(model, grads)
-            mx.eval(model.parameters(), optimizer.state)
-        layers = [
-            (np.array(layer.weight).T.astype(np.float64), np.array(layer.bias).astype(np.float64))
-            for layer in model.layers
-        ]
-        tr = _loss(layers, X, Y, classify)
-        va = _loss(layers, X_val, Y_val, classify) if X_val is not None else float("nan")
+            step(Xm[idx], Ym[idx])
+        # One sync per epoch: the batches above are queued lazily.
+        tr_arr = evaluate(Xm, Ym)
+        va_arr = evaluate(Xv, Yv) if X_val is not None else None
+        mx.eval(state, tr_arr, *([] if va_arr is None else [va_arr]))
+        tr = float(tr_arr.item())
+        va = float(va_arr.item()) if va_arr is not None else float("nan")
         train_curve.append(tr)
         val_curve.append(va)
         on_epoch(epoch, tr, va)
+    layers = [
+        (np.array(layer.weight).T.astype(np.float64), np.array(layer.bias).astype(np.float64))
+        for layer in model.layers
+    ]
     return layers, train_curve, val_curve
 
 
@@ -235,7 +286,7 @@ class _NeuralEnsembleBase(BaseEstimator):
         width: int = 64,
         learning_rate: float = 1e-3,
         epochs: int = 200,
-        batch_size: int = 32,
+        batch_size: Optional[int] = None,
         alpha: float = 1e-4,
         validation_fraction: float = 0.15,
         engine: str = "auto",
@@ -255,8 +306,9 @@ class _NeuralEnsembleBase(BaseEstimator):
         self.progress = progress
 
     def _fit_members(self, X: np.ndarray, Y: np.ndarray) -> None:
-        engine = resolve_engine(self.engine)
+        engine, reason = engine_choice(self.engine, len(X), int(self.width))
         train = _train_mlx if engine == "mlx" else _train_cpu
+        batch_size = int(self.batch_size) if self.batch_size else auto_batch_size(len(X))
         hidden = tuple([int(self.width)] * int(self.hidden_layers))
         base_seed = 0 if self.random_state is None else int(self.random_state)
 
@@ -283,7 +335,7 @@ class _NeuralEnsembleBase(BaseEstimator):
                 hidden=hidden,
                 lr=float(self.learning_rate),
                 epochs=int(self.epochs),
-                batch_size=int(self.batch_size),
+                batch_size=batch_size,
                 alpha=float(self.alpha),
                 seed=base_seed + 1000 * m,
                 n_classes=int(Y.max()) + 1 if self._classify else 1,
@@ -296,6 +348,7 @@ class _NeuralEnsembleBase(BaseEstimator):
         self.members_ = members
         self.engine_ = engine
         self.engine_label_ = ENGINE_LABELS[engine]
+        self.engine_reason_ = reason
         self.train_seconds_ = time.perf_counter() - started
         self.loss_curve_ = np.mean(train_curves, axis=0).tolist()
         self.val_loss_curve_ = np.mean(val_curves, axis=0).tolist() if n_val else []
@@ -364,6 +417,7 @@ def describe(est: Any) -> Optional[dict[str, Any]]:
         return None
     return {
         "engine": final.engine_label_,
+        "engine_reason": getattr(final, "engine_reason_", ""),
         "seconds": round(final.train_seconds_, 1),
         "members": len(final.members_),
         "epochs": len(final.loss_curve_),

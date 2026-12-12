@@ -152,6 +152,7 @@ NN_FIELDS = {
     "nn_epochs": ("epochs", int, 10, 2000),
     "nn_members": ("n_members", int, 2, 30),
 }
+NN_ENGINES = {"auto", "mlx", "cpu"}
 
 
 def nn_settings(form: dict[str, Any]) -> dict[str, Any]:
@@ -165,6 +166,8 @@ def nn_settings(form: dict[str, Any]) -> dict[str, Any]:
             out[param] = min(max(cast(float(raw)), low), high)
         except (TypeError, ValueError):
             continue
+    if form.get("nn_engine") in NN_ENGINES:
+        out["engine"] = form["nn_engine"]
     return out
 
 

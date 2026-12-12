@@ -10,7 +10,7 @@
 - Class probabilities and a confidence column in Plan next; `ascends predict --with-proba` in the CLI. `--uncertainty` and `--goal` add spread, ranks, and the range check to the CSV.
 - Generate candidates inside ranges you choose (Latin hypercube or grid) instead of preparing a CSV.
 - "Try the fatigue example" in Plan next trains a fatigue model and scores 50 untested steels in one click.
-- Advanced mode on Train: a neural-network ensemble (`--model nn` in the CLI) with layers, width, learning rate, epochs, and ensemble size, a live loss curve while it trains, and a training/validation loss chart afterwards. Weights are saved as NumPy arrays, so a saved model predicts on any machine.
+- Advanced mode on Train: a neural-network ensemble (`--model nn` in the CLI) with layers, width, learning rate, epochs, and ensemble size, a live loss curve while it trains, and a training/validation loss chart afterwards. Weights are saved as NumPy arrays, so a saved model predicts on any machine. On Apple Silicon Macs it can train on the GPU with Apple MLX (`mlx` is installed only there); "Auto" uses the GPU only for jobs large enough to benefit, since the CPU is faster on small tables.
 - Interactive charts (Plotly.js 4.3.1, vendored for offline use): parity, residuals, Explore scatter, model comparison, and feature importance, with hover showing the data row. PNGs remain for reports.
 - Train and Understand actions update only the part of the page that changed (htmx 2.0.11, vendored), so the page no longer reloads and jumps to the top.
 - Four step pages that follow the experiment loop: 1 Explore, 2 Train, 3 Understand (new), 4 Plan next. Each opens with the question it answers.

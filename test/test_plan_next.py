@@ -196,10 +196,61 @@ def test_nn_classifier_probabilities(n_classes):
 
 def test_engine_selection():
     assert resolve_engine("cpu") == "cpu"
-    assert resolve_engine("auto") == ("mlx" if mlx_available() else "cpu")
+    # Small jobs stay on the CPU even with a GPU: it is faster there.
+    assert resolve_engine("auto", n_rows=500, width=64) == "cpu"
+    assert resolve_engine("auto", n_rows=50_000, width=256) == ("mlx" if mlx_available() else "cpu")
     if not mlx_available():
         with pytest.raises(RuntimeError):
             resolve_engine("mlx")
+
+
+needs_mlx = pytest.mark.skipif(not mlx_available(), reason="Apple MLX not available")
+
+
+@needs_mlx
+def test_mlx_engine_matches_cpu_quality(reg_data):
+    X, y = reg_data
+    scores = {}
+    for engine in ("mlx", "cpu"):
+        est = NeuralEnsembleRegressor(
+            n_members=2, epochs=120, random_state=0, engine=engine
+        ).fit(X[:90], y[:90])
+        assert est.engine_ == engine
+        resid = y[90:] - est.predict(X[90:])
+        scores[engine] = 1 - resid.var() / y[90:].var()
+    assert scores["mlx"] > 0.9 and abs(scores["mlx"] - scores["cpu"]) < 0.05
+
+
+@needs_mlx
+def test_mlx_classifier():
+    X, y = load_iris(return_X_y=True)
+    est = NeuralEnsembleClassifier(n_members=2, epochs=60, random_state=0, engine="mlx").fit(X, y)
+    assert (est.predict(X) == y).mean() > 0.9
+
+
+@needs_mlx
+def test_gpu_trained_model_predicts_without_mlx(reg_data, tmp_path):
+    """A model trained on the Mac GPU must load and predict where mlx is missing."""
+    import subprocess
+    import sys
+
+    import joblib
+
+    X, y = reg_data
+    est = NeuralEnsembleRegressor(n_members=2, epochs=20, random_state=0, engine="mlx").fit(X, y)
+    path = tmp_path / "model.joblib"
+    joblib.dump(est, path)
+    np.save(tmp_path / "X.npy", X.to_numpy())
+    expected = est.predict(X)
+    script = (
+        "import sys, numpy as np, joblib\n"
+        "sys.modules['mlx'] = None  # import mlx now fails, as on Windows\n"
+        f"m = joblib.load({str(path)!r})\n"
+        f"print(','.join(map(str, m.predict(np.load({str(tmp_path / 'X.npy')!r})))))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
+    got = np.array([float(v) for v in out.stdout.strip().split(",")])
+    assert np.allclose(got, expected)
 
 
 def test_nn_settings_are_clipped():

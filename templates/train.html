@@ -138,8 +138,15 @@
           <label>Learning rate <input class="input" type="number" name="nn_lr" min="0.00001" max="1" step="any" value="{{ nn.learning_rate or 0.001 }}"></label>
           <label>Epochs <input class="input" type="number" name="nn_epochs" min="10" max="2000" step="10" value="{{ nn.epochs or 200 }}"></label>
           <label>Networks in the ensemble <input class="input" type="number" name="nn_members" min="2" max="30" step="1" value="{{ nn.n_members or 10 }}"></label>
+          <label>Engine
+            <select class="select" name="nn_engine">
+              <option value="auto" {{ 'selected' if (nn.engine or 'auto') == 'auto' }}>Auto (fastest for this job)</option>
+              {% if nn_gpu_available %}<option value="mlx" {{ 'selected' if nn.engine == 'mlx' }}>Apple GPU (MLX)</option>{% endif %}
+              <option value="cpu" {{ 'selected' if nn.engine == 'cpu' }}>CPU</option>
+            </select>
+          </label>
         </div>
-        <small class="field-help">More layers, width, or epochs let the networks fit more detail and also overfit sooner: watch the validation loss. More networks give a steadier uncertainty but take longer. Engine: <strong>{{ nn_engine_label }}</strong>.</small>
+        <small class="field-help">More layers, width, or epochs let the networks fit more detail and also overfit sooner: watch the validation loss. More networks give a steadier uncertainty but take longer. {% if nn_gpu_available %}The Apple GPU only pays off for wide networks on large tables (roughly 10,000+ rows with width 128+); on smaller jobs the CPU is faster. Try both and compare the time.{% else %}This machine trains on the CPU; a saved model works on any machine.{% endif %}</small>
       </fieldset>
 
       <div class="field">
@@ -200,7 +207,7 @@
     {% if nn_info %}
       <figure class="plot-box nn-loss">
         <div class="js-chart" data-chart="loss" data-json='{{ nn_info|tojson }}'></div>
-        <figcaption>{{ nn_info.members }} networks × {{ nn_info.epochs }} epochs on <strong>{{ nn_info.engine }}</strong> in {{ nn_info.seconds }} s. Training loss should fall; if validation loss turns back up while training loss keeps falling, the networks are overfitting: use fewer epochs or a smaller width.</figcaption>
+        <figcaption>{{ nn_info.members }} networks × {{ nn_info.epochs }} epochs on <strong>{{ nn_info.engine }}</strong> in {{ nn_info.seconds }} s{% if nn_info.engine_reason %} ({{ nn_info.engine_reason }}){% endif %}. Training loss should fall; if validation loss turns back up while training loss keeps falling, the networks are overfitting: use fewer epochs or a smaller width.</figcaption>
       </figure>
     {% endif %}
     <div class="plot-grid">
