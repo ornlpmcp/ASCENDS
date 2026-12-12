@@ -268,20 +268,31 @@ def health() -> Dict[str, Any]:
 async def home(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         "home.html",
-        {"request": request, "sample_data": _available_samples(), "app_version": APP_VERSION},
+        {
+            "request": request,
+            "sample_data": _available_samples(),
+            "missions": _missions_with_datasets(),
+            "app_version": APP_VERSION,
+        },
     )
+
+
+def _missions_with_datasets() -> list[dict[str, Any]]:
+    """Missions whose dataset is bundled, with the dataset's display title."""
+    titles = {s["kind"]: s["title"] for s in _available_samples()}
+    return [
+        {**m, "dataset_title": titles.get(m["dataset"], m["dataset"])}
+        for m in missions_for_display()
+        if m["dataset"] in titles
+    ]
 
 
 @app.get("/missions", response_class=HTMLResponse)
 async def missions_page(request: Request) -> HTMLResponse:
     """Guided missions (P4-05)."""
-    titles = {s["kind"]: s["title"] for s in _available_samples()}
-    missions = [
-        {**m, "dataset_title": titles.get(m["dataset"], m["dataset"])}
-        for m in missions_for_display()
-        if m["dataset"] in titles
-    ]
-    return templates.TemplateResponse("missions.html", {"request": request, "missions": missions})
+    return templates.TemplateResponse(
+        "missions.html", {"request": request, "missions": _missions_with_datasets()}
+    )
 
 
 def _mission_for_workspace(ws: Optional[str]) -> Optional[dict[str, Any]]:

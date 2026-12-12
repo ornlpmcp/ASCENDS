@@ -123,6 +123,36 @@
   </section>
   {% endif %}
 
+  <!-- Guided missions -->
+  {% if missions %}
+  <section class="home-section" id="missions" aria-labelledby="missions-title">
+    <div class="home-section-head">
+      <h2 id="missions-title">Or follow a mission</h2>
+      <p>Short guided tasks that each teach one idea: make a prediction, follow the steps, then check what to look for. About 10–15 minutes each.</p>
+    </div>
+    <div class="mission-grid">
+      {% for m in missions[:3] %}
+        <article class="mission-card" data-mission="{{ m.id }}">
+          <div class="home-sample-tags">
+            <span class="home-tag">{{ m.level }}</span>
+            <span class="home-tag home-tag-task">{{ m.concept }}</span>
+            <span class="home-tag">~{{ m.minutes }} min</span>
+            <span class="mission-done-tag" hidden>✓ Done</span>
+          </div>
+          <h3>{{ m.title }}</h3>
+          <p class="home-sample-q">{{ m.question }}</p>
+          <form action="/sample/start" method="post">
+            <input type="hidden" name="mission" value="{{ m.id }}">
+            <button class="btn btn-primary btn-sm" type="submit">Start mission</button>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+    <p class="home-more-link"><a href="/missions">See all {{ missions|length }} missions &rarr;</a></p>
+  </section>
+  <script src="{{ asset('js/missions.js') }}" defer></script>
+  {% endif %}
+
   <!-- The loop, step by step -->
   <section class="home-section" aria-labelledby="loop-title">
     <div class="home-section-head">

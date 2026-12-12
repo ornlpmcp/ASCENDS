@@ -38,12 +38,6 @@
     <span class="tab-label">Home</span>
     <span class="tab-short">Home</span>
   </a>
-  <a href="/missions"
-     class="tab tab-home{% if path == '/missions' %} active{% endif %}"
-     aria-current="{{ 'page' if path == '/missions' else 'false' }}">
-    <span class="tab-label">Missions</span>
-    <span class="tab-short">Missions</span>
-  </a>
   {% for step in workflow_steps %}
     <a href="{{ step.href }}"
        class="tab{% if step.active %} active{% endif %}{% if step.complete %} complete{% endif %}{% if step.accent %} tab-accent{% endif %}"
@@ -53,6 +47,13 @@
       <span class="tab-short">{{ step.short_label }}</span>
     </a>
   {% endfor %}
+  <a href="/missions"
+     class="tab tab-aside{% if path == '/missions' %} active{% endif %}"
+     aria-current="{{ 'page' if path == '/missions' else 'false' }}"
+     title="Short guided tasks that each teach one idea">
+    <span class="tab-label">Missions</span>
+    <span class="tab-short">Missions</span>
+  </a>
 </nav>
 
   <main class="container">

@@ -8,6 +8,7 @@
 - Train: the Train button stays in view while the settings are on screen; the settings fit on one row.
 - Explore: the three panes fit the window without a sideways scrollbar, the page returns to where you clicked after each column change or run, and "Next: Train a model" appears once correlations are shown.
 - Home: practice datasets come right after the introduction.
+- Missions left the step tabs: a quiet link at the right end of the tabs, and three missions on Home after the practice datasets.
 - Plan next starts with the most recently saved model selected.
 - Laptop screens (768–860 px tall): a one-line page header, a shorter Home introduction, charts sized to the window, and the first rows of the data table folded away once a target is set, so the main button is on the first screen.
 

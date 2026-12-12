@@ -2,7 +2,7 @@
 [hidden] { display: none !important; }
 
 /* Anchored sections stop below the sticky step tabs. */
-#columns, #analysis, #train-outcome, #practice { scroll-margin-top: 64px; }
+#columns, #analysis, #train-outcome, #practice, #missions { scroll-margin-top: 64px; }
 
 :root {
   /* === Color: Gray Scale === */
@@ -1127,3 +1127,10 @@ fieldset.field label { margin-right: var(--space-3); }
   .home-title { font-size: clamp(1.6rem, 3vw, 2.3rem); }
   .home-loop svg { max-width: 280px; }
 }
+
+/* Missions: a quiet link at the right end of the step tabs, and a short Home section. */
+.tab-aside { margin-left: auto; color: var(--color-gray-600); }
+.mission-card h3 { font-size: 1.05rem; margin: 4px 0 0; }
+.home-more-link { margin: var(--space-3) 0 0; font-weight: 600; }
+.home .mission-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .home .mission-grid { grid-template-columns: 1fr; } }
