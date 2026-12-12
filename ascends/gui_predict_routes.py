@@ -15,7 +15,12 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from joblib import load
 
-from ascends.core.data import NON_ASCII_COLUMN_MESSAGE, warn_non_ascii_columns
+from ascends.core.data import (
+    NON_ASCII_COLUMN_MESSAGE,
+    compare_prediction_columns,
+    prediction_column_notices,
+    warn_non_ascii_columns,
+)
 from ascends.core.predict import prepare_prediction_frame
 from ascends.gui_messages import (
     append_notice,
@@ -145,21 +150,13 @@ def create_predict_router(
             attach_error_recovery(ctx, "predict")
             return templates.TemplateResponse("predict.html", ctx)
 
-        lower_candidates: dict[str, list[str]] = {}
-        for column in list(df.columns):
-            lower_candidates.setdefault(str(column).lower(), []).append(column)
-
-        mapping: dict[str, str] = {}
-        missing: list[str] = []
-        for feature in inputs:
-            if feature in df.columns:
-                mapping[feature] = feature
-                continue
-            candidates = lower_candidates.get(str(feature).lower(), [])
-            if len(candidates) == 1:
-                mapping[feature] = candidates[0]
-            else:
-                missing.append(feature)
+        comparison = compare_prediction_columns(list(df.columns), list(inputs), target)
+        missing: list[str] = comparison["missing"]
+        mapping: dict[str, str] = {feature: feature for feature in inputs if feature in df.columns}
+        mapping.update({expected: found for expected, found in comparison["case_matched"]})
+        if not missing:
+            for message in prediction_column_notices(comparison):
+                append_notice(ctx, message, level="info")
 
         if missing:
             ctx["predict_errors"] = [

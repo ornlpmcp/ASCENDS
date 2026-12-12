@@ -87,9 +87,9 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
 ### 1C. Baselines and data checks
 
 - [x] **P1-11 Baseline everywhere** — Show a "predict the mean" (regression) or "predict the most common class" (classification) score next to every metric in Train, the report, and the CLI.
-- [ ] **P1-12 Data quality diagnostics before training** — Detect missing values, outliers, constant or ID-like columns, and class imbalance; show warnings before the Train button. *(carried over from v0.4.x)*
-- [ ] **P1-13 Feature alignment warning in Predict** — Warn when prediction data has missing or extra columns compared with training (`data.py:align_to_features`). *(carried over from v0.4.x)*
-- [ ] **P1-14 Fix `iris_test.csv`** — All 12 rows are copies of training rows, which suggests a perfect score on "new" data. Replace with held-out rows or label it as a demo file.
+- [x] **P1-12 Data quality diagnostics before training** — Detect missing values, outliers, constant or ID-like columns, and class imbalance; show warnings before the Train button. *(carried over from v0.4.x)*
+- [x] **P1-13 Feature alignment warning in Predict** — Warn when prediction data has missing or extra columns compared with training (`data.py:align_to_features`). *(carried over from v0.4.x)*
+- [x] **P1-14 Fix `iris_test.csv`** — All 12 rows are copies of training rows, which suggests a perfect score on "new" data. Replace with held-out rows or label it as a demo file.
 
 ### 1D. Code health needed by later phases
 

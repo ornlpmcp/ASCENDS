@@ -453,6 +453,19 @@ nav a:hover { color:var(--accent); }
 }
 .model-note:empty { display: none; }
 .metric-baseline { color: var(--color-gray-600); }
+.data-check {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font-size: var(--font-size-sm);
+}
+.data-check summary { cursor: pointer; padding: var(--space-2) var(--space-3); font-weight: 600; }
+.data-check ul { margin: 0; padding: 0 var(--space-3) var(--space-3) var(--space-6); }
+.data-check li { margin-top: var(--space-1); line-height: 1.45; }
+.data-check-warning { color: var(--color-warning-fg); }
+.data-check-info { color: var(--color-gray-700); }
+.data-check-ok { color: var(--color-success-fg); }
 .metric-badge {
   display: inline-block;
   padding: 1px var(--space-2);

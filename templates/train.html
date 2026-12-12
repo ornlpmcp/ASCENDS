@@ -104,6 +104,17 @@
               {% set current_seed = (train_params['seed'] if train_params and 'seed' in train_params else 42) %}
               {% set current_resample = (train_params['resample'] if train_params and 'resample' in train_params else False) %}
 
+              {% if data_checks %}
+                {% set n_warn = data_checks|selectattr('level', 'equalto', 'warning')|list|length %}
+                <details class="data-check" {% if n_warn %}open{% endif %}>
+                  <summary>Data check: {% if n_warn %}{{ n_warn }} warning{{ 's' if n_warn != 1 }}{% else %}looks usable{% endif %}</summary>
+                  <ul>
+                    {% for item in data_checks %}
+                      <li class="data-check-{{ item.level }}">{{ item.message }}</li>
+                    {% endfor %}
+                  </ul>
+                </details>
+              {% endif %}
               <form action="/train/run" method="post" class="acc-toolbar" data-loading="true" data-loading-msg="Training model with cross-validation… (~30s for small datasets)">
                 {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
 

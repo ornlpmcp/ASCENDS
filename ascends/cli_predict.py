@@ -2,13 +2,14 @@
 
 import json
 from pathlib import Path
-from typing import Dict, List
+from typing import List
 
 import click
 import pandas as pd
 import typer
 
 from ascends.cli_app import app
+from ascends.core.data import compare_prediction_columns, prediction_column_notices
 from ascends.core.predict import batch_predict as core_predict
 
 
@@ -57,19 +58,14 @@ def predict(
         raise typer.Exit(code=1)
 
     df = pd.read_csv(csv)
-    # Build robust mapping:
-    # 1) exact-case match first
-    # 2) otherwise fallback to case-insensitive match only when unique
-    lower_candidates: Dict[str, List[str]] = {}
-    for c in df.columns:
-        lower_candidates.setdefault(str(c).lower(), []).append(c)
-    missing: List[str] = []
-    for feature in raw_inputs or []:
-        if feature in df.columns:
-            continue
-        candidates = lower_candidates.get(str(feature).lower(), [])
-        if len(candidates) != 1:
-            missing.append(feature)
+    # Exact-case match first; otherwise a unique case-insensitive match.
+    comparison = compare_prediction_columns(
+        list(df.columns), list(raw_inputs or []), manifest.get("target")
+    )
+    missing: List[str] = comparison["missing"]
+    if not missing:
+        for message in prediction_column_notices(comparison):
+            typer.echo(f"Note: {message}")
     if missing:
         typer.secho(
             "Input CSV is missing required features (case-insensitive): "

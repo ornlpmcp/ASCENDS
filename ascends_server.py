@@ -26,6 +26,7 @@ from ascends.gui_shap_routes import create_shap_router
 from ascends.gui_saved_run_routes import create_saved_run_router
 from ascends.gui_train_select_routes import create_train_select_router
 from ascends.gui_train_run_routes import create_train_run_router
+from ascends.core.data import diagnose_dataset
 from ascends.core.models import lineup_for_display
 from ascends.gui_workflow import build_workflow_steps, create_sample_workspace
 
@@ -97,6 +98,31 @@ def _load_manifest(ws_id: str) -> Dict[str, Any]:
     return {}
 
 
+_DATA_CHECK_CACHE: Dict[tuple, list] = {}
+
+
+def _data_checks_for(mf: Dict[str, Any], task: str) -> list:
+    """Run (and cache) pre-training data checks for a workspace manifest."""
+    csv_path, target, inputs = mf.get("csv_path"), mf.get("target"), mf.get("inputs") or []
+    if not csv_path or not target or not inputs:
+        return []
+    try:
+        mtime = Path(csv_path).stat().st_mtime
+    except OSError:
+        return []
+    key = (csv_path, mtime, target, tuple(inputs), task)
+    if key not in _DATA_CHECK_CACHE:
+        if len(_DATA_CHECK_CACHE) > 32:
+            _DATA_CHECK_CACHE.clear()
+        try:
+            df = pd.read_csv(csv_path)
+            _DATA_CHECK_CACHE[key] = diagnose_dataset(df, target, list(inputs), task)
+        except Exception as exc:
+            logger.warning("Data check skipped: %s", exc)
+            _DATA_CHECK_CACHE[key] = []
+    return _DATA_CHECK_CACHE[key]
+
+
 def _add_workflow_context(ctx: Dict[str, Any]) -> None:
     """Add workflow step state to every GUI template context."""
     request = ctx.get("request")
@@ -109,6 +135,13 @@ def _add_workflow_context(ctx: Dict[str, Any]) -> None:
         ctx.setdefault("ws_id", ws)
         ctx.setdefault("inputs", mf.get("inputs", []))
         ctx.setdefault("target", mf.get("target"))
+    if mf and path.startswith("/train") and "data_checks" not in ctx:
+        params = ctx.get("train_params") or mf.get("train_params") or {}
+        task = str(params.get("task") or mf.get("task") or "r")
+        ctx["data_checks"] = _data_checks_for(
+            {**mf, "inputs": ctx.get("inputs") or mf.get("inputs"), "target": ctx.get("target") or mf.get("target")},
+            task,
+        )
     saved_runs = ctx.get("saved_runs")
     if saved_runs is None:
         saved_runs = _list_saved_runs()
