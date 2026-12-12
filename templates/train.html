@@ -190,6 +190,14 @@
                           {% if not loop.last %}, {% endif %}
                         {% endfor %}
                       </li>
+                      {% if metrics_baseline %}
+                      <li class="metric-baseline">
+                        <em>Baseline</em> <small>({{ 'always predict the most common class' if train_params and train_params.task == 'c' else 'always predict the training mean' }})</small> —
+                        {% for k, v in metrics_baseline.items() %}
+                          {{ k }}={{ "%.4f"|format(v|float) }}{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                      </li>
+                      {% endif %}
                     </ul>
                   </div>
                   {% if metric_interpretation %}

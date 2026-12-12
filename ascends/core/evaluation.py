@@ -112,3 +112,23 @@ def cv_headline(scores: dict[str, float], task: str) -> Optional[dict[str, float
         "std": scores[f"{key}_std"],
         "n_splits": int(scores.get("n_splits", 0)),
     }
+
+
+def baseline_predictions(y_train: Any, n_rows: int, task: str) -> np.ndarray:
+    """Predictions of the simplest possible model, for comparison with a real one.
+
+    Regression: always predict the training mean.
+    Classification: always predict the most common training class.
+    """
+    task = canonicalize_task(task)
+    y_series = pd.Series(y_train).dropna()
+    if task == "classification":
+        value = y_series.value_counts().idxmax()
+        return np.array([value] * n_rows)
+    return np.full(n_rows, float(y_series.mean()), dtype=np.float64)
+
+
+BASELINE_LABEL = {
+    "regression": "always predict the training mean",
+    "classification": "always predict the most common class",
+}

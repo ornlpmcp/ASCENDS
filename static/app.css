@@ -452,6 +452,7 @@ nav a:hover { color:var(--accent); }
   line-height: 1.45;
 }
 .model-note:empty { display: none; }
+.metric-baseline { color: var(--color-gray-600); }
 .metric-badge {
   display: inline-block;
   padding: 1px var(--space-2);

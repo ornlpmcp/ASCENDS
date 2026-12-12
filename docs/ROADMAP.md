@@ -52,7 +52,7 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
 
 ### 1A. Bugs found in the learner review
 
-- [ ] **P1-01 Report interpretation drops metric insights** — GUI stores metrics as `R2`/`MAE`/`Accuracy`; `ascends/core/interpret.py` looks up `r2`/`mae`/`accuracy`, so R², overfitting, and MAE notes never appear in the report. Classification reports also never receive `class_counts`.
+- [x] **P1-01 Report interpretation drops metric insights** — GUI stores metrics as `R2`/`MAE`/`Accuracy`; `ascends/core/interpret.py` looks up `r2`/`mae`/`accuracy`, so R², overfitting, and MAE notes never appear in the report. Classification reports also never receive `class_counts`.
   - Done when: a Boston RF report shows R², train/test gap, and MAE notes; an imbalanced classification report shows the imbalance note; a regression test covers both.
 - [x] **P1-02 XGBoost classification fails on text labels** — `XGBClassifier` rejects string classes (e.g. Iris `Name`) in GUI and CLI.
   - Done when: XGB (or its replacement, see P1-08) trains on Iris from both GUI and CLI, and predictions come back as the original labels.
@@ -62,7 +62,7 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
   - Done when: one shared CV policy in `core`, used by GUI and CLI, CLI prints CV mean ± std, and small datasets get CV whenever folds are valid.
 - [x] **P1-05 Seed default differs** — GUI defaults to seed 42, CLI to a time-based seed, so README commands do not reproduce GUI numbers.
   - Done when: both default to the same fixed seed; time-based seeding stays opt-in.
-- [ ] **P1-06 Overfitting rule always fires for random forests** — Train R² ≈ 0.98 is normal for RF, so the gap rule labels almost every RF run as overfitting.
+- [x] **P1-06 Overfitting rule always fires for random forests** — Train R² ≈ 0.98 is normal for RF, so the gap rule labels almost every RF run as overfitting.
   - Done when: the overfitting verdict uses CV vs. test (or model-aware thresholds) and an RF run with good CV is not flagged.
 - [x] **P1-07 Classification shows regression-only models** — SVR, Lasso, and ElasticNet appear in the model list when Classification is selected.
   - Done when: the model list depends on the selected task.
@@ -86,7 +86,7 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
 
 ### 1C. Baselines and data checks
 
-- [ ] **P1-11 Baseline everywhere** — Show a "predict the mean" (regression) or "predict the most common class" (classification) score next to every metric in Train, the report, and the CLI.
+- [x] **P1-11 Baseline everywhere** — Show a "predict the mean" (regression) or "predict the most common class" (classification) score next to every metric in Train, the report, and the CLI.
 - [ ] **P1-12 Data quality diagnostics before training** — Detect missing values, outliers, constant or ID-like columns, and class imbalance; show warnings before the Train button. *(carried over from v0.4.x)*
 - [ ] **P1-13 Feature alignment warning in Predict** — Warn when prediction data has missing or extra columns compared with training (`data.py:align_to_features`). *(carried over from v0.4.x)*
 - [ ] **P1-14 Fix `iris_test.csv`** — All 12 rows are copies of training rows, which suggests a perfect score on "new" data. Replace with held-out rows or label it as a demo file.

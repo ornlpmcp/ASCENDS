@@ -68,6 +68,7 @@
         <th>Metric</th>
         <th>Train</th>
         <th>Test</th>
+        {% if baseline_metrics %}<th title="{{ baseline_label }}">Baseline</th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -76,6 +77,7 @@
         <td><abbr title="{{ metric_help[key] if metric_help and metric_help.get(key) else '' }}">{{ key }}</abbr></td>
         <td>{{ "%.4f"|format(train_metrics[key]|float) if key in train_metrics else "—" }}</td>
         <td>{{ "%.4f"|format(test_metrics[key]|float) if key in test_metrics else "—" }}</td>
+        {% if baseline_metrics %}<td>{{ "%.4f"|format(baseline_metrics[key]|float) if key in baseline_metrics else "—" }}</td>{% endif %}
       </tr>
       {% endfor %}
     </tbody>

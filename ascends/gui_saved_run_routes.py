@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from joblib import dump
 
-from ascends.core.interpret import interpret_run
+from ascends.core.interpret import insight_level, interpret_run
 from ascends.gui_interpretation import format_cv_summary, get_metric_help, get_plot_guidance
 
 logger = logging.getLogger("ascends.gui")
@@ -145,6 +145,7 @@ def _render_report_html(
         except Exception:
             pass
 
+    baseline_metrics = dict(rec.get("metrics_baseline") or {})
     raw_insights = interpret_run(
         task=task,
         train_metrics=train_metrics,
@@ -152,31 +153,14 @@ def _render_report_html(
         n_train=n_train,
         n_test=n_test,
         target_values=target_values,
+        class_counts=rec.get("class_counts"),
         importance_df=importance_df,
+        cv_summary=cv_summary,
+        model_kind=rec["params"].get("model"),
+        baseline_metrics=baseline_metrics,
     )
 
-    def _level(text: str) -> str:
-        low = text.lower()
-        if any(
-            word in low
-            for word in (
-                "overfitting",
-                "imbalance",
-                "leakage",
-                "worse",
-                "low",
-                "poor",
-                "large error",
-                "small training",
-                "heavily relies",
-            )
-        ):
-            return "warn"
-        if any(word in low for word in ("very good", "excellent", "consistent", "low error", "good")):
-            return "good"
-        return ""
-
-    insights = [{"text": text, "level": _level(text)} for text in raw_insights]
+    insights = [{"text": text, "level": insight_level(text)} for text in raw_insights]
 
     plot_files = []
     if out_dir is not None:
@@ -205,6 +189,10 @@ def _render_report_html(
         created_at=rec.get("timestamp", ""),
         train_metrics=train_metrics,
         test_metrics=test_metrics,
+        baseline_metrics=baseline_metrics,
+        baseline_label=(
+            "Always predict the most common class" if task == "c" else "Always predict the training mean"
+        ),
         metric_keys=metric_keys,
         metric_help=metric_help,
         cv_summary_text=cv_summary_text,
@@ -290,6 +278,11 @@ def create_saved_run_router(
                     {"split": "Train", **train_metrics},
                     {"split": "Test", **test_metrics},
                 ]
+                + (
+                    [{"split": "Baseline", **rec["metrics_baseline"]}]
+                    if rec.get("metrics_baseline")
+                    else []
+                )
             )
             metrics_df.to_csv(out_dir / "metrics.csv", index=False)
         except Exception as e:

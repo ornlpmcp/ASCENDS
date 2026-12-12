@@ -4,7 +4,12 @@ import logging
 from typing import Any, Dict
 import pandas as pd
 from pathlib import Path
-from ascends.core.evaluation import DEFAULT_SEED, cross_validate_model, resolve_seed
+from ascends.core.evaluation import (
+    DEFAULT_SEED,
+    baseline_predictions,
+    cross_validate_model,
+    resolve_seed,
+)
 from ascends.core.models import make_model
 from ascends.core.data import align_to_features
 from ascends.utils.validation import canonicalize_task
@@ -187,6 +192,13 @@ def train_model(
             pass
         result["test_metrics"] = test_metrics
         result["train_metrics"] = train_metrics
+        y_base = baseline_predictions(y_train, len(y_test), task)
+        result["baseline_metrics"] = {
+            "accuracy": float(accuracy_score(y_test, y_base)),
+            "precision": float(precision_score(y_test, y_base, average="weighted", zero_division=0)),
+            "recall": float(recall_score(y_test, y_base, average="weighted", zero_division=0)),
+            "f1": float(f1_score(y_test, y_base, average="weighted", zero_division=0)),
+        }
     else:
         # === Metrics: write BOTH train and test, including RMSE ===
         r2_tr = float(r2_score(y_train, y_pred_train))
@@ -199,6 +211,12 @@ def train_model(
 
         result["test_metrics"] = {"r2": r2_te, "rmse": rmse_te, "mae": mae_te}
         result["train_metrics"] = {"r2": r2_tr, "rmse": rmse_tr, "mae": mae_tr}
+        y_base = baseline_predictions(y_train, len(y_test), task)
+        result["baseline_metrics"] = {
+            "r2": float(r2_score(y_test, y_base)),
+            "rmse": float(np.sqrt(mean_squared_error(y_test, y_base))),
+            "mae": float(mean_absolute_error(y_test, y_base)),
+        }
 
     # Define model_path for saving the model
     model_path = os.path.join(out_dir, "model.joblib")
@@ -257,6 +275,7 @@ def train_model(
     metrics_rows = [
         {"split": "train", **result.get("train_metrics", {})},
         {"split": "test", **result.get("test_metrics", {})},
+        {"split": "baseline", **result.get("baseline_metrics", {})},
     ]
     metrics_csv = metrics_out or os.path.join(out_dir, "metrics.csv")
     # ensure parent directory exists for metrics output
@@ -314,6 +333,7 @@ def train_model(
         "model_path": model_path,
         "metrics": result["test_metrics"],
         "train_metrics": result["train_metrics"],
+        "baseline_metrics": result["baseline_metrics"],
         "random_state": random_state,
         "cv_scores": result.get("cv_scores", {}),
         "cv_n_splits": result.get("cv_n_splits", 0),

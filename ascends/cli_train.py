@@ -106,6 +106,10 @@ def train(
                 print("Train:", _fmt(tr))
             if te:
                 print("Test: ", _fmt(te))
+            base = result.get("baseline_metrics") or {}
+            if base:
+                what = "most common class" if "accuracy" in base else "training mean"
+                print(f"Baseline (always predict the {what}): {_fmt(base)}")
             cv = result.get("cv_scores") or {}
             folds = result.get("cv_n_splits") or 0
             if cv:

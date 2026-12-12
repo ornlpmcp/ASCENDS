@@ -29,7 +29,12 @@ from ascends.core.data import (
     prepare_numeric_features,
     warn_non_ascii_columns,
 )
-from ascends.core.evaluation import cross_validate_model, cv_headline, resolve_seed
+from ascends.core.evaluation import (
+    baseline_predictions,
+    cross_validate_model,
+    cv_headline,
+    resolve_seed,
+)
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
     format_cv_summary,
@@ -301,6 +306,9 @@ def create_train_run_router(
 
             ctx["metrics_train"] = _metrics_reg(y_train, y_pred_train)
             ctx["metrics_test"] = _metrics_reg(y_test, y_pred_test)
+            ctx["metrics_baseline"] = _metrics_reg(
+                y_test, baseline_predictions(y_train, len(y_test), "r")
+            )
             ctx["metric_interpretation"] = interpret_regression_metrics(
                 ctx["metrics_test"]
             )
@@ -346,6 +354,9 @@ def create_train_run_router(
 
             ctx["metrics_train"] = _metrics_clf(y_train, y_pred_train, est, X_train)
             ctx["metrics_test"] = _metrics_clf(y_test, y_pred_test, est, X_test)
+            ctx["metrics_baseline"] = _metrics_clf(
+                y_test, baseline_predictions(y_train, len(y_test), "c"), None, X_test
+            )
             ctx["metric_interpretation"] = interpret_classification_metrics(
                 ctx["metrics_test"]
             )
@@ -378,6 +389,12 @@ def create_train_run_router(
             "csv_path": csv_path,
             "metrics_train": ctx["metrics_train"],
             "metrics_test": ctx["metrics_test"],
+            "metrics_baseline": ctx.get("metrics_baseline"),
+            "class_counts": (
+                {str(k): int(v) for k, v in y.value_counts(dropna=True).items()}
+                if task == "c"
+                else None
+            ),
             "cv_summary": ctx.get("cv_summary"),
             "parity_img_url": ctx.get("parity_img_url"),
             "timestamp": datetime.now().isoformat(timespec="seconds"),
