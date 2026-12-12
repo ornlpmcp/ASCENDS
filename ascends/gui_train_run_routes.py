@@ -35,7 +35,7 @@ from ascends.core.data import (
     prepare_numeric_features,
     warn_non_ascii_columns,
 )
-from ascends.core.models import make_model
+from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
     CV_UNAVAILABLE_FAILED,
     cv_unavailable_reason,
@@ -203,6 +203,17 @@ def create_train_run_router(
         if task not in {"r", "c"}:
             ctx["train_error"] = (
                 "Task must be 'r' (regression) or 'c' (classification)."
+            )
+            attach_error_recovery(ctx, "train", ws_id=ws_id)
+            return templates.TemplateResponse("train.html", ctx)
+        if not is_model_available(task, model):
+            task_name = "classification" if task == "c" else "regression"
+            choices = ", ".join(
+                (model_info(key).label_for(task_name) if model_info(key) else key)
+                for key in list_supported_models(task_name)
+            )
+            ctx["train_error"] = (
+                f"Model '{model}' is not available for {task_name}. Choose one of: {choices}."
             )
             attach_error_recovery(ctx, "train", ws_id=ws_id)
             return templates.TemplateResponse("train.html", ctx)

@@ -26,6 +26,7 @@ from ascends.gui_shap_routes import create_shap_router
 from ascends.gui_saved_run_routes import create_saved_run_router
 from ascends.gui_train_select_routes import create_train_select_router
 from ascends.gui_train_run_routes import create_train_run_router
+from ascends.core.models import lineup_for_display
 from ascends.gui_workflow import build_workflow_steps, create_sample_workspace
 
 logger = logging.getLogger("ascends.gui")
@@ -75,6 +76,7 @@ class ASCENDSJinja2Templates(Jinja2Templates):
 
 
 templates = ASCENDSJinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.globals["model_lineup"] = lineup_for_display()
 
 
 def _manifest_path(ws_id: str) -> Path:

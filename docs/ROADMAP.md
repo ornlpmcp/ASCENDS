@@ -54,9 +54,9 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
 
 - [ ] **P1-01 Report interpretation drops metric insights** — GUI stores metrics as `R2`/`MAE`/`Accuracy`; `ascends/core/interpret.py` looks up `r2`/`mae`/`accuracy`, so R², overfitting, and MAE notes never appear in the report. Classification reports also never receive `class_counts`.
   - Done when: a Boston RF report shows R², train/test gap, and MAE notes; an imbalanced classification report shows the imbalance note; a regression test covers both.
-- [ ] **P1-02 XGBoost classification fails on text labels** — `XGBClassifier` rejects string classes (e.g. Iris `Name`) in GUI and CLI.
+- [x] **P1-02 XGBoost classification fails on text labels** — `XGBClassifier` rejects string classes (e.g. Iris `Name`) in GUI and CLI.
   - Done when: XGB (or its replacement, see P1-08) trains on Iris from both GUI and CLI, and predictions come back as the original labels.
-- [ ] **P1-03 SVR is misconfigured** — Target is not scaled and `C` is fixed, so SVR scores R² 0.62 on fatigue while linear scores 0.97.
+- [x] **P1-03 SVR is misconfigured** — Target is not scaled and `C` is fixed, so SVR scores R² 0.62 on fatigue while linear scores 0.97.
   - Done when: SVR is either fixed (scaled target, sensible defaults) or removed by P1-08.
 - [ ] **P1-04 CV rules differ between GUI and CLI** — GUI runs 3-fold CV only at ≥300 rows (Iris gets none); CLI runs 5-fold at ≥10 rows and never prints the result.
   - Done when: one shared CV policy in `core`, used by GUI and CLI, CLI prints CV mean ± std, and small datasets get CV whenever folds are valid.
@@ -64,12 +64,12 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
   - Done when: both default to the same fixed seed; time-based seeding stays opt-in.
 - [ ] **P1-06 Overfitting rule always fires for random forests** — Train R² ≈ 0.98 is normal for RF, so the gap rule labels almost every RF run as overfitting.
   - Done when: the overfitting verdict uses CV vs. test (or model-aware thresholds) and an RF run with good CV is not flagged.
-- [ ] **P1-07 Classification shows regression-only models** — SVR, Lasso, and ElasticNet appear in the model list when Classification is selected.
+- [x] **P1-07 Classification shows regression-only models** — SVR, Lasso, and ElasticNet appear in the model list when Classification is selected.
   - Done when: the model list depends on the selected task.
 
 ### 1B. Model lineup
 
-- [ ] **P1-08 Curated model lineup** — Today four linear options give identical results (R² 0.720 on Boston, 0.965 on fatigue) and three tree ensembles overlap. Proposed set:
+- [x] **P1-08 Curated model lineup** — Today four linear options give identical results (R² 0.720 on Boston, 0.965 on fatigue) and three tree ensembles overlap. Proposed set:
 
   | Model | Role for the learner |
   |-------|----------------------|
@@ -81,8 +81,8 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
   | k-nearest neighbors | Teaching contrast: "similar experiments give similar results" |
 
   - Done when: the GUI and CLI expose only the agreed set; each model has a one-line "when to use" note in the UI; old model names in saved runs still load and predict.
-- [ ] **P1-09 Scale inputs where the model needs it** — Logistic regression runs without scaling; scaled pipelines should be consistent across linear, KNN, GP.
-- [ ] **P1-10 Drop RidgeClassifier** — No `predict_proba`, so no ROC-AUC; lowest accuracy on Iris (0.83). Covered by P1-08 unless kept on purpose.
+- [x] **P1-09 Scale inputs where the model needs it** — Logistic regression runs without scaling; scaled pipelines should be consistent across linear, KNN, GP.
+- [x] **P1-10 Drop RidgeClassifier** — No `predict_proba`, so no ROC-AUC; lowest accuracy on Iris (0.83). Covered by P1-08 unless kept on purpose.
 
 ### 1C. Baselines and data checks
 

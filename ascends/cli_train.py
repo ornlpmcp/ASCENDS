@@ -6,6 +6,7 @@ from typing import Optional
 import typer
 
 from ascends.cli_app import app
+from ascends.core.models import is_legacy_model
 
 
 try:
@@ -22,7 +23,12 @@ def train(
         "--task",
         help="Task type. Accepts aliases: r|reg|regression, c|clf|class|classification",
     ),
-    model: str = typer.Option("rf", "--model", help="rf|xgb|hgb|svr|knn|linear|ridge|lasso|elastic"),
+    model: str = typer.Option(
+        "rf",
+        "--model",
+        help="rf|linear|ridge|hgb|gp|knn (ridge and gp: regression only). "
+        "Legacy: lasso|elastic|svr|xgb",
+    ),
     test_size: float = typer.Option(0.2, "--test-size", min=0.05, max=0.5, help="Test split fraction"),
     out: Path = typer.Option(..., "--out", help="Output run directory"),
     metrics_out: Optional[Path] = typer.Option(None, "--metrics-out", help="Write metrics CSV here"),
@@ -36,6 +42,14 @@ def train(
     if _asc_train_model is None:
         typer.secho("ascends.core.train not available.", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=1)
+
+    if is_legacy_model(task, model):
+        typer.secho(
+            f"Note: '{model}' is a legacy model kept for compatibility. "
+            "Current lineup: rf, linear, ridge, hgb, gp, knn.",
+            err=True,
+            fg=typer.colors.YELLOW,
+        )
 
     result = _asc_train_model(
         csv_path=str(csv),

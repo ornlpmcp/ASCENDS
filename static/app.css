@@ -442,6 +442,16 @@ nav a:hover { color:var(--accent); }
   border-radius: 999px;
   background: var(--color-gray-50);
 }
+.model-note {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-primary-200);
+  background: var(--color-primary-50);
+  color: var(--color-gray-700);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+.model-note:empty { display: none; }
 .metric-badge {
   display: inline-block;
   padding: 1px var(--space-2);

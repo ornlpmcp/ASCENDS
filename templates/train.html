@@ -119,18 +119,18 @@
                          {% if current_task and current_task == 'c' %}checked{% endif %}> Classification
                 </label>
 
-                <strong>Model:</strong>
-                <select class="select" name="model" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
-                  {% set current_model = (train_params['model'] if train_params and 'model' in train_params else 'rf') %}
-                  <option value="rf"   {% if current_model and current_model=='rf' %}selected{% endif %}>RandomForest</option>
-                  <option value="xgb"  {% if current_model and current_model=='xgb' %}selected{% endif %}>XGBoost</option>
-                  <option value="hgb"  {% if current_model and current_model=='hgb' %}selected{% endif %}>HistGradientBoost</option>
-                  <option value="svr"  {% if current_model and current_model=='svr' %}selected{% endif %}>SVR</option>
-                  <option value="knn"  {% if current_model and current_model=='knn' %}selected{% endif %}>KNN</option>
-                  <option value="linear" {% if current_model and current_model=='linear' %}selected{% endif %}>Linear</option>
-                  <option value="ridge"  {% if current_model and current_model=='ridge' %}selected{% endif %}>Ridge</option>
-                  <option value="lasso"  {% if current_model and current_model=='lasso' %}selected{% endif %}>Lasso</option>
-                  <option value="elastic" {% if current_model and current_model=='elastic' %}selected{% endif %}>ElasticNet</option>
+                <label for="train-model"><strong>Model:</strong></label>
+                {% set current_model = (train_params['model'] if train_params and 'model' in train_params else 'rf') %}
+                <select id="train-model" class="select" name="model" {% if not ws_id %}disabled aria-describedby="workspace-guidance"{% endif %}>
+                  {% for m in model_lineup %}
+                    <option value="{{ m.key }}"
+                            data-tasks="{{ m.tasks|join(' ') }}"
+                            data-label-r="{{ m.label }}"
+                            data-label-c="{{ m.classification_label }}"
+                            data-note="{{ m.when_to_use }}"
+                            {% if current_task not in m.tasks %}hidden disabled{% endif %}
+                            {% if current_model == m.key %}selected{% endif %}>{{ m.classification_label if current_task == 'c' else m.label }}</option>
+                  {% endfor %}
                 </select>
 
                 <strong>Test size:</strong>
@@ -152,6 +152,8 @@
                   Train
                 </button>
               </form>
+              <p id="model-note" class="model-note">{% for m in model_lineup %}{% if m.key == current_model %}{{ m.when_to_use }}{% endif %}{% endfor %}</p>
+              <script src="/static/js/train-model.js" defer></script>
 
               {% if train_error %}
                 <div class="notice notice-error">
