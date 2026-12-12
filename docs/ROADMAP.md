@@ -23,7 +23,7 @@ Every feature must pass at least one of these tests, and must not work against a
 - Work is grouped into **phases** that follow the experiment loop. Finish a phase before starting the next unless an item says otherwise.
 - Each item has an ID (`P1-03`) so commits, PRs, and notes can refer to it.
 - **Done when** states the check that closes the item.
-- Items marked **Decision** need a choice from the project lead before work starts; see [Decisions](#decisions).
+- Choices that shaped the plan are recorded under [Decisions](#decisions).
 - Every phase ends with: tests pass (`uv run pytest -q`), lint passes (`uv run ruff check .`), saved runs from earlier versions still load, and `CHANGELOG.md` is updated.
 
 | Phase | Theme | Status |
@@ -145,6 +145,14 @@ Goal: a trained model helps the user choose the next experiment.
 - [ ] **P3-04 Out-of-range warning** — Flag candidate rows outside the training range of any input ("the model is guessing here").
 - [ ] **P3-05 Probability output for classification** — Show class probabilities in GUI Predict and add `--with-proba` to the CLI when the model supports `predict_proba`. *(carried over from v0.7.0 / TODO)*
 - [ ] **P3-06 Generate candidates** — Optional: build a candidate grid or random sample from input ranges the user sets, instead of requiring a prepared CSV.
+- [ ] **P3-07 Neural network ensemble (Advanced)** — Shown only when the user turns on Advanced mode.
+  - One scikit-learn-compatible estimator that trains an ensemble of small networks (e.g. 10) and reports mean ± spread as uncertainty, feeding P3-01/P3-02.
+  - Engines: Apple MLX on the GPU when running on an Apple Silicon Mac with macOS 14+; scikit-learn MLP on the CPU everywhere else (Windows, Intel Macs, older macOS). The UI states which engine ran.
+  - Trained weights are saved as NumPy arrays, so a model trained on a Mac GPU predicts on any machine without MLX.
+  - Shows a live train/validation loss curve so learners can watch overfitting happen.
+  - Advanced settings: layers, width, learning rate, epochs, ensemble size; sensible defaults for intermediate users.
+  - Dependency: `mlx` with a marker for macOS arm64 only (about +50–80 MB download, +245 MB on disk, measured 2026-12-12). No PyTorch.
+  - Done when: the same run works on a Mac GPU and on Windows CPU, the saved model predicts on both, and CV/baseline/SHAP behave as for other models.
 
 ---
 
@@ -165,7 +173,11 @@ Goal: a student can learn the loop without a teacher in the room.
 
 - [ ] **P5-01 Validate bundles on clean machines** — Double-click launch on clean Windows and macOS; document Gatekeeper and SmartScreen prompts. *(carried over from v0.6.0 / TODO)*
 - [ ] **P5-02 Beginner install and launch guide** — One page for Windows and macOS first-time users. *(carried over from TODO)*
-- [ ] **P5-03 Bundle size** — Set a compressed-size target; clean duplicate `dist` outputs; review heavy dependencies (numba + llvmlite pulled in by SHAP, about 130 MB; XGBoost if dropped in P1-08). *(carried over from TODO)*
+- [ ] **P5-03 Bundle size** — Measured 2026-12-12: about 150 MB download / 510 MB on disk today. Targets: Windows ≤ 140 MB download; macOS (with MLX) ≤ 210 MB download. Strip `tests/` folders from site-packages (about 50 MB on disk) and caches; clean duplicate `dist` outputs. numba + llvmlite (about 127 MB on disk) stay while SHAP is used. Revisit the XGBoost dependency once no saved runs need it. *(carried over from TODO)*
+- [ ] **P5-07 Unzip-and-run packaging** — Beginners download one zip, unzip, and double-click one clearly named launcher.
+  - Precompile Python bytecode at build time; launchers currently set `PYTHONDONTWRITEBYTECODE=1` with no precompiled `.pyc`, which likely recompiles on every launch. Measure startup before and after.
+  - Keep the launcher folder clean: one launcher, one short "Start here" text, everything else in a subfolder.
+  - Code signing: macOS Developer ID signing and notarization, Windows code-signing certificate, so Gatekeeper and SmartScreen do not block first launch. Until then, a screenshot guide for "right-click → Open" and "More info → Run anyway".
 - [ ] **P5-04 Remove dead front-end experiments** — `/ui-lab`, `static/ts/`, `static/css/tw-poc.css`, `static/js/ui-lab.js`, and stub files `static/css/app.css`, `templates/index.html`, `templates/table.html`. *(closes the TypeScript + Tailwind PoC from TODO)*
 - [ ] **P5-05 App factory** — Convert `ascends_server.py` wiring into an app factory if tests or packaging need it. *(carried over from v0.5.0)*
 - [ ] **P5-06 Windows readiness** — Audit done 2026-12-12; fix after Phases 1–4 so new code is covered too. Findings:
@@ -186,7 +198,6 @@ Goal: a student can learn the loop without a teacher in the room.
 Parked until Phases 1–3 are done. Each must still pass the three philosophy tests.
 
 - [ ] **Hyperparameter tuning** — One "Tune" button; quick search first, Optuna only if needed. *(carried over from v0.6.0 / TODO)*
-- [ ] **Neural network option** — `MLPRegressor` / `MLPClassifier` as an opt-in model after comparing stability on small data. *(carried over from TODO)*
 - [ ] **Time-series split in GUI** — Time-based split already exists in core. *(carried over from v0.7.0)*
 - [ ] **Optional LLM interpretation** — Richer explanations via the Claude API; offline rule-based text stays the default. *(carried over from v0.7.0)*
 
@@ -202,12 +213,8 @@ Accepted by the project lead on 2026-12-12.
 | P2-14 | Partial page updates | htmx, vendored |
 | P2-15 | Interactive chart library | Plotly.js, vendored for offline use |
 | P4-02 | Boston housing | Replace as the default sample; keep only as an optional "question your inputs" lesson |
-
-----|----------|-----------------|
-| P1-08 | Final model lineup; keep XGBoost? | Six models listed in P1-08; drop XGBoost (same accuracy as HGB here, one fewer dependency) unless users ask for it by name |
-| P2-14 | Partial page updates | htmx, vendored |
-| P2-15 | Interactive chart library | Plotly.js, vendored for offline use |
-| P4-02 | Boston housing | Replace as the default sample; keep only as an optional "question your inputs" lesson |
+| P3-07 | Neural networks and GPU | Advanced-only neural network. CPU engine (scikit-learn MLP) everywhere; Apple MLX GPU engine on Apple Silicon Macs, shipped inside the regular macOS bundle (no separate download). PyTorch is out: 616 MB installed on macOS, and GPU on Windows would need multi-GB CUDA builds. |
+| P5-07 | Packaging | One zip per platform, unzip and double-click; no Python or uv needed on the target machine. Size targets in P5-03. |
 
 ---
 
