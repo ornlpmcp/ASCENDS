@@ -4,6 +4,7 @@ import logging
 from typing import Any, Dict
 import pandas as pd
 from pathlib import Path
+from ascends.core.evaluation import DEFAULT_SEED, cross_validate_model, resolve_seed
 from ascends.core.models import make_model
 from ascends.core.data import align_to_features
 from ascends.utils.validation import canonicalize_task
@@ -28,12 +29,9 @@ def train_eval(
     target: str,
     task: str,
     model_kind: str,
-    random_state: int = 42,
+    random_state: int = DEFAULT_SEED,
 ) -> Dict[str, Any]:
     """Train/evaluate a model for regression or classification."""
-    from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
-    import numpy as np
-
     task = canonicalize_task(task)
 
     # 1) Fit the one-hot feature schema from training data only.
@@ -48,49 +46,13 @@ def train_eval(
             f"make_model returned None for task={task!r}, kind={model_kind!r}"
         )
 
-    # 3) Build seeded CV splitter and task-specific metrics.
-    cv_scores: Dict[str, float] = {}
-    if task == "classification":
-        class_counts = pd.Series(y_train).value_counts(dropna=True)
-        if len(class_counts) >= 2 and int(class_counts.min()) >= 2:
-            n_splits = min(5, int(class_counts.min()))
-            cv = StratifiedKFold(
-                n_splits=n_splits, shuffle=True, random_state=random_state
-            )
-            try:
-                cv_acc = cross_val_score(
-                    model, X_train, y_train, cv=cv, scoring="accuracy"
-                )
-                cv_f1 = cross_val_score(
-                    model, X_train, y_train, cv=cv, scoring="f1_weighted"
-                )
-                if np.isfinite(cv_acc).all() and np.isfinite(cv_f1).all():
-                    cv_scores = {
-                        "accuracy_mean": float(np.mean(cv_acc)),
-                        "accuracy_std": float(np.std(cv_acc)),
-                        "f1_mean": float(np.mean(cv_f1)),
-                        "f1_std": float(np.std(cv_f1)),
-                    }
-            except Exception as exc:
-                logger.warning("Classification cross-validation was skipped: %s", exc)
-    else:
-        # Five-fold R2 requires at least two observations in every test fold.
-        if len(X_train) >= 10:
-            cv = KFold(n_splits=5, shuffle=True, random_state=random_state)
-            try:
-                cv_r2 = cross_val_score(model, X_train, y_train, cv=cv, scoring="r2")
-                cv_mae = cross_val_score(
-                    model, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error"
-                )
-                if np.isfinite(cv_r2).all() and np.isfinite(cv_mae).all():
-                    cv_scores = {
-                        "r2_mean": float(np.mean(cv_r2)),
-                        "r2_std": float(np.std(cv_r2)),
-                        "mae_mean": float(-np.mean(cv_mae)),
-                        "mae_std": float(np.std(cv_mae)),
-                    }
-            except Exception as exc:
-                logger.warning("Regression cross-validation was skipped: %s", exc)
+    # 3) Cross-validate on the training rows with the shared GUI/CLI policy.
+    cv_scores, cv_reason = cross_validate_model(
+        model, X_train, y_train, task, random_state
+    )
+    cv_n_splits = int(cv_scores.pop("n_splits", 0)) if cv_scores else 0
+    if cv_reason:
+        logger.info("%s", cv_reason)
 
     model.fit(X_train, y_train)
 
@@ -102,6 +64,8 @@ def train_eval(
         "model": model,
         "features": features,
         "cv_scores": cv_scores,
+        "cv_n_splits": cv_n_splits,
+        "cv_reason": cv_reason,
         "random_state": random_state,
     }
 
@@ -115,21 +79,19 @@ def train_model(
     out_dir="run",
     metrics_out=None,
     parity_out=None,
-    random_state="auto",
+    random_state=DEFAULT_SEED,
 ):
     """Train and evaluate a model."""
     import json
     import joblib
     import os
-    import time
 
     import numpy as np
     import pandas as pd
     from sklearn.model_selection import train_test_split
 
-    # Determine random seed
-    if isinstance(random_state, str) and random_state.lower() == "auto":
-        random_state = int(time.time() * 1000) % (2**32 - 1)
+    # Fixed default seed so CLI runs match the GUI; "auto" opts into a time-based seed.
+    random_state = resolve_seed(random_state)
 
     np.random.seed(random_state)
 
@@ -334,6 +296,7 @@ def train_model(
         "inputs": [column for column in df.columns if column != target],
         "features": feats,
         "random_state": random_state,
+        "cv": {"n_splits": result.get("cv_n_splits", 0), **result.get("cv_scores", {})},
         "split": {
             "method": "random",
             "test_size": test_size,
@@ -352,6 +315,9 @@ def train_model(
         "metrics": result["test_metrics"],
         "train_metrics": result["train_metrics"],
         "random_state": random_state,
+        "cv_scores": result.get("cv_scores", {}),
+        "cv_n_splits": result.get("cv_n_splits", 0),
+        "cv_reason": result.get("cv_reason"),
         "n_train": int(len(y_train)),
         "n_test": int(len(y_test)),
         "features": feats,

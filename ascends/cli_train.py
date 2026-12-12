@@ -33,7 +33,11 @@ def train(
     out: Path = typer.Option(..., "--out", help="Output run directory"),
     metrics_out: Optional[Path] = typer.Option(None, "--metrics-out", help="Write metrics CSV here"),
     parity_out: Optional[Path] = typer.Option(None, "--parity-out", help="Write parity plots here"),
-    random_state: Optional[str] = typer.Option("auto", "--random-state", help="Random seed (int or 'auto' for time-based)"),
+    random_state: Optional[str] = typer.Option(
+        "42",
+        "--random-state",
+        help="Random seed. Default 42 matches the GUI; 'auto' picks a time-based seed.",
+    ),
 ):
     """
     Example:
@@ -102,6 +106,24 @@ def train(
                 print("Train:", _fmt(tr))
             if te:
                 print("Test: ", _fmt(te))
+            cv = result.get("cv_scores") or {}
+            folds = result.get("cv_n_splits") or 0
+            if cv:
+                if "r2_mean" in cv:
+                    print(
+                        f"CV ({folds}-fold, training rows): "
+                        f"R2={cv['r2_mean']:.4g} +/- {cv['r2_std']:.2g}  "
+                        f"MAE={cv['mae_mean']:.4g} +/- {cv['mae_std']:.2g}"
+                    )
+                else:
+                    print(
+                        f"CV ({folds}-fold, training rows): "
+                        f"Accuracy={cv['accuracy_mean']:.4g} +/- {cv['accuracy_std']:.2g}  "
+                        f"F1={cv['f1_mean']:.4g} +/- {cv['f1_std']:.2g}"
+                    )
+            elif result.get("cv_reason"):
+                print(result["cv_reason"])
+            print(f"Seed: {result.get('random_state')}")
         except Exception:
             # Keep CLI resilient; don't fail printing
             pass

@@ -58,9 +58,9 @@ Goal: every number the user sees is correct, consistent between GUI, CLI, and re
   - Done when: XGB (or its replacement, see P1-08) trains on Iris from both GUI and CLI, and predictions come back as the original labels.
 - [x] **P1-03 SVR is misconfigured** — Target is not scaled and `C` is fixed, so SVR scores R² 0.62 on fatigue while linear scores 0.97.
   - Done when: SVR is either fixed (scaled target, sensible defaults) or removed by P1-08.
-- [ ] **P1-04 CV rules differ between GUI and CLI** — GUI runs 3-fold CV only at ≥300 rows (Iris gets none); CLI runs 5-fold at ≥10 rows and never prints the result.
+- [x] **P1-04 CV rules differ between GUI and CLI** — GUI runs 3-fold CV only at ≥300 rows (Iris gets none); CLI runs 5-fold at ≥10 rows and never prints the result.
   - Done when: one shared CV policy in `core`, used by GUI and CLI, CLI prints CV mean ± std, and small datasets get CV whenever folds are valid.
-- [ ] **P1-05 Seed default differs** — GUI defaults to seed 42, CLI to a time-based seed, so README commands do not reproduce GUI numbers.
+- [x] **P1-05 Seed default differs** — GUI defaults to seed 42, CLI to a time-based seed, so README commands do not reproduce GUI numbers.
   - Done when: both default to the same fixed seed; time-based seeding stays opt-in.
 - [ ] **P1-06 Overfitting rule always fires for random forests** — Train R² ≈ 0.98 is normal for RF, so the gap rule labels almost every RF run as overfitting.
   - Done when: the overfitting verdict uses CV vs. test (or model-aware thresholds) and an RF run with good CV is not flagged.

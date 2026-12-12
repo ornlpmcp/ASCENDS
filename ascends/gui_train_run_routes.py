@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from datetime import datetime
 from math import sqrt
 from pathlib import Path
@@ -23,22 +22,16 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import (
-    KFold,
-    StratifiedKFold,
-    cross_val_score,
-    train_test_split,
-)
+from sklearn.model_selection import train_test_split
 
 from ascends.core.data import (
     NON_ASCII_COLUMN_MESSAGE,
     prepare_numeric_features,
     warn_non_ascii_columns,
 )
+from ascends.core.evaluation import cross_validate_model, cv_headline, resolve_seed
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
-    CV_UNAVAILABLE_FAILED,
-    cv_unavailable_reason,
     format_cv_summary,
     get_metric_help,
     get_plot_guidance,
@@ -102,38 +95,11 @@ def _save_confusion_plot(
 def _compute_cv_summary(
     est, X, y, task: str, seed: int
 ) -> tuple[dict[str, float | str] | None, str | None]:
-    class_counts = None
-    if task == "c":
-        class_counts = {
-            label: int(count)
-            for label, count in pd.Series(y).value_counts(dropna=True).items()
-        }
-    reason = cv_unavailable_reason(
-        row_count=len(X), task=task, class_counts=class_counts
-    )
+    """Cross-validate on the training rows with the shared GUI/CLI policy."""
+    scores, reason = cross_validate_model(est, X, y, task, seed)
     if reason:
         return None, reason
-
-    if task == "c":
-        cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=seed)
-        scoring = "accuracy"
-        metric = "Accuracy"
-    else:
-        cv = KFold(n_splits=3, shuffle=True, random_state=seed)
-        scoring = "r2"
-        metric = "R2"
-    try:
-        scores = cross_val_score(est, X, y, cv=cv, scoring=scoring)
-    except Exception:
-        return None, CV_UNAVAILABLE_FAILED
-    scores = np.asarray(scores, dtype=np.float64)
-    if not np.isfinite(scores).all():
-        return None, CV_UNAVAILABLE_FAILED
-    return {
-        "metric": metric,
-        "mean": float(np.mean(scores)),
-        "std": float(np.std(scores)),
-    }, None
+    return cv_headline(scores, task), None
 
 
 def create_train_run_router(
@@ -172,15 +138,7 @@ def create_train_run_router(
         inputs = mf.get("inputs", [])
         target = mf.get("target")
 
-        if resample:
-            seed_val = int(time.time()) & 0xFFFFFFFF
-        elif seed not in (None, ""):
-            try:
-                seed_val = int(seed)
-            except Exception:
-                seed_val = 42
-        else:
-            seed_val = 42
+        seed_val = resolve_seed("auto" if resample else seed)
 
         ctx.update(
             {
@@ -316,7 +274,9 @@ def create_train_run_router(
             if task == "r"
             else _make_classifier(model, seed=seed_val)
         )
-        cv_summary, cv_warning = _compute_cv_summary(est, X, y, task, seed_val)
+        cv_summary, cv_warning = _compute_cv_summary(
+            est, X_train, y_train, task, seed_val
+        )
         if cv_summary:
             ctx["cv_summary"] = cv_summary
             ctx["cv_summary_text"] = format_cv_summary(cv_summary)
