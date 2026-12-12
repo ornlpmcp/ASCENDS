@@ -38,6 +38,12 @@
     <span class="tab-label">Home</span>
     <span class="tab-short">Home</span>
   </a>
+  <a href="/missions"
+     class="tab tab-home{% if path == '/missions' %} active{% endif %}"
+     aria-current="{{ 'page' if path == '/missions' else 'false' }}">
+    <span class="tab-label">Missions</span>
+    <span class="tab-short">Missions</span>
+  </a>
   {% for step in workflow_steps %}
     <a href="{{ step.href }}"
        class="tab{% if step.active %} active{% endif %}{% if step.complete %} complete{% endif %}{% if step.accent %} tab-accent{% endif %}"
@@ -50,6 +56,8 @@
 </nav>
 
   <main class="container">
+    {% set mission = mission_for(ws) if ws else None %}
+    {% if mission %}{% include "_mission_panel.html" %}<script src="{{ asset('js/missions.js') }}" defer></script>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>

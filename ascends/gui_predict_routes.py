@@ -150,6 +150,17 @@ def _plan_chart(
     }
 
 
+async def _ws_id(request: Request) -> Optional[str]:
+    """Workspace id carried through Plan next, so the mission panel stays."""
+    if request is None or not hasattr(request, "query_params"):
+        return None
+    ws = request.query_params.get("ws_id")
+    if not ws and request.method == "POST":
+        ws = (await request.form()).get("ws_id")
+    ws = str(ws or "")
+    return ws if ws.isalnum() else None
+
+
 def create_predict_router(
     *,
     templates: Jinja2Templates,
@@ -323,6 +334,7 @@ def create_predict_router(
         selected_run = run or request.query_params.get("run")
         ctx: dict[str, Any] = {
             "request": request,
+            "ws_id": await _ws_id(request),
             "saved_runs": list_saved_runs(),
             "selected_run": selected_run,
         }
@@ -366,6 +378,7 @@ def create_predict_router(
         goal = "min" if form.get("goal") == "min" else "max"
         ctx: dict[str, Any] = {
             "request": request,
+            "ws_id": await _ws_id(request),
             "saved_runs": list_saved_runs(),
             "selected_run": run_name,
             "goal": goal,
@@ -415,6 +428,7 @@ def create_predict_router(
         errors: list[str] = []
         ctx: dict[str, Any] = {
             "request": request,
+            "ws_id": await _ws_id(request),
             "saved_runs": list_saved_runs(),
             "selected_run": run_name,
             "predict_summary": None,
@@ -484,6 +498,7 @@ def create_predict_router(
         """Worked example (P3-03): fatigue model scores 50 untested steels."""
         ctx: dict[str, Any] = {
             "request": request,
+            "ws_id": await _ws_id(request),
             "saved_runs": list_saved_runs(),
             "selected_run": DEMO_RUN,
             "goal": "max",

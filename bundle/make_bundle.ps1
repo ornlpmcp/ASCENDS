@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force -Path $BundleApp | Out-Null
 
 # ── Copy source files ───────────────────────────────────────────────────────
 Write-Host "[ASCENDS] Copying project files..."
-$DirsToCopy = @("ascends", "templates", "static", "examples")
+$DirsToCopy = @("ascends", "templates", "static", "examples", "tutorials")
 foreach ($d in $DirsToCopy) {
   $src = Join-Path $RootDir $d
   if (Test-Path $src) {

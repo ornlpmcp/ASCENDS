@@ -23,6 +23,14 @@
     {% endif %}
   </form>
 
+  {% set card = data_card_for(csv_path) %}
+  {% if card %}
+    <details class="datacard-inline">
+      <summary>About this data: {{ card.title }} ({{ card.license.name }})</summary>
+      {% include "_datacard_body.html" %}
+    </details>
+  {% endif %}
+
   {% if error %}
     <div class="notice notice-error">
       <strong>Error:</strong> {{ error }}

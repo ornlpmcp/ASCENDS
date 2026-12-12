@@ -4,6 +4,9 @@
 
 ### Added
 
+- Missions: nine 10–15 minute guided tasks (overfit on purpose, catch a leak, when accuracy lies, question the top feature, plan the next three experiments, and more). A mission opens its dataset and keeps a checklist on every step page; "What to look for" stays hidden until asked for. Matching lab walkthroughs in `tutorials/`.
+- Data cards: every bundled dataset has `<name>.card.json` with source, license, citation, column units and meanings, and teaching notes, shown on the Home page, at `/data/<kind>`, and in Explore.
+- New practice datasets (CC BY 4.0, UCI): concrete compressive strength, airfoil self-noise, building energy efficiency, and AI4I machine failure (imbalanced: 3.4% failures).
 - Plan next ranks candidate conditions three ways: exploit (best predicted), explore (most uncertain), and balance (prediction + one standard deviation). A chart plots every candidate by prediction and uncertainty.
 - Uncertainty for Gaussian process (its standard deviation), random forest (spread across trees), and the neural-network ensemble; models without it say so.
 - Candidates outside the training range are flagged, in the GUI and as a CLI warning. Saved models now record each input's training range.
@@ -26,6 +29,8 @@
 
 ### Changed
 
+- Concrete strength replaces Boston housing as the sample regression dataset. Boston stays as a lesson on questioning inputs (its `b` column is racially derived).
+- F1, precision, and recall are macro averages (every class counts equally). Weighted averages let an always-majority baseline look good on imbalanced data. Scores from earlier saved runs are not comparable.
 - One verdict scale (Worse than baseline / Weak / Moderate / Good / Very good / Suspiciously perfect) on the Train page, Understand page, report, and CLI.
 - Train reads top to bottom (data → settings → result) instead of four side-by-side panels, and shows the last result when you come back.
 - Multi-class SHAP plots show every class instead of only the first.

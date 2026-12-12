@@ -1042,3 +1042,40 @@ fieldset.field label { margin-right: var(--space-3); }
 .nn-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
 .nn-loss { margin-bottom: 12px; }
 .loading-live { width: 380px; max-width: 80vw; margin: 8px auto 0; background: #fff; border-radius: 8px; }
+
+/* Data cards (P4-01) */
+.home-sample-about { margin-left: 12px; font-size: 0.88rem; }
+.home-more-samples { margin-top: 20px; }
+.home-more-samples h3 { font-size: 1rem; margin-bottom: 8px; }
+.home-more-samples ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.home-more-samples li { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.home-more-samples p { margin: 4px 0 0; font-size: 0.9rem; color: #4b5563; }
+.home-more-meta { color: #6b7280; white-space: nowrap; }
+.home-more-actions { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+.card-meta { display: grid; gap: 4px; margin: 8px 0; }
+.card-meta div { display: flex; gap: 8px; }
+.card-meta dt { font-weight: 600; min-width: 140px; }
+.card-meta dd { margin: 0; }
+.datacard-columns tr.is-target td { background: #fffbeb; font-weight: 600; }
+.datacard-h { font-size: 1rem; margin: 12px 0 4px; }
+.datacard-inline { margin: 8px 0 12px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; background: #fff; }
+.datacard-inline summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 640px) { .home-more-samples li { flex-direction: column; align-items: flex-start; } }
+
+/* Missions (P4-05) */
+.mission-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.mission-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.mission-card h2 { font-size: 1.05rem; margin: 4px 0 0; }
+.mission-card form { margin-top: auto; }
+.mission-card.is-done { border-color: #86efac; }
+.mission-done-tag { color: #047857; font-weight: 700; font-size: 0.8rem; }
+.mission-panel { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
+.mission-panel > details > summary { cursor: pointer; font-weight: 700; }
+.mission-kicker { color: #b45309; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.04em; margin-right: 6px; }
+.mission-q { margin: 6px 0; }
+.mission-steps { margin: 6px 0; padding-left: 20px; }
+.mission-steps li { margin: 4px 0; }
+.mission-steps label { display: inline; font-weight: 400; }
+.mission-reveal { margin: 8px 0; }
+.mission-reveal summary { cursor: pointer; color: #92400e; }
+.mission-foot { font-size: 0.85rem; margin: 6px 0 0; }

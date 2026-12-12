@@ -42,7 +42,7 @@ mkdir -p "$BUNDLE_APP"
 
 # ── Copy source files ─────────────────────────────────────────────────────────
 echo "[ASCENDS] Copying project files..."
-for d in ascends templates static examples; do
+for d in ascends templates static examples tutorials; do
   if [[ -d "$ROOT_DIR/$d" ]]; then
     cp -R "$ROOT_DIR/$d" "$BUNDLE_APP/"
   fi

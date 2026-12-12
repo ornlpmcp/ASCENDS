@@ -13,6 +13,9 @@ from urllib.parse import quote
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from dataclasses import asdict
+from ascends.core.missions import get_mission, missions_for_display
+from ascends.core.datacards import load_card, list_cards
 from ascends.core.nn_ensemble import mlx_available
 from ascends.gui_correlation_routes import create_correlation_router
 from ascends.gui_predict_routes import create_predict_router
@@ -92,6 +95,8 @@ class ASCENDSJinja2Templates(Jinja2Templates):
 
 templates = ASCENDSJinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals["model_lineup"] = lineup_for_display()
+# Data card for a bundled CSV, or None (P4-01).
+templates.env.globals["data_card_for"] = lambda path: load_card(path) if path else None
 # Whether the neural-network ensemble can use the Apple GPU on this machine.
 templates.env.globals["nn_gpu_available"] = mlx_available()
 
@@ -211,59 +216,34 @@ def _sample_shape(path: Path) -> tuple[int, int]:
     return _SAMPLE_SHAPES[key]
 
 
+TASK_LABELS = {"r": "Regression", "c": "Classification"}
+
+
 def _available_samples() -> list[dict[str, Any]]:
-    """Bundled practice datasets shown on the Home page, most experiment-like first."""
-    samples: list[dict[str, Any]] = [
-        {
-            "kind": "fatigue",
-            "label": "Start with Steel Fatigue Data",
-            "title": "Steel fatigue strength",
-            "domain": "Materials",
-            "task_label": "Regression",
-            "path": BASE_DIR / "examples" / "fatigue.csv",
-            "target": "Fatigue",
-            "task": "r",
-            "question": "Which composition and heat-treatment variables control fatigue strength?",
-            "learn": "A real lab-style dataset. Compare a linear model with tree models, "
-            "then score 50 untested candidate steels in Predict.",
-        },
-        {
-            "kind": "regression",
-            "label": "Start with Sample Regression Data",
-            "title": "Boston housing",
-            "domain": "Classic",
-            "task_label": "Regression",
-            "path": BASE_DIR / "examples" / "BostonHousing.csv",
-            "target": "medv",
-            "task": "r",
-            "question": "Can neighborhood statistics predict median home value?",
-            "learn": "A classic teaching set. Watch the train/test gap appear. "
-            "Note: column b is a racially derived variable; question what your inputs mean.",
-        },
-        {
-            "kind": "classification",
-            "label": "Start with Sample Classification Data",
-            "title": "Iris flowers",
-            "domain": "Classic",
-            "task_label": "Classification",
-            "path": BASE_DIR / "examples" / "iris.csv",
-            "target": "Name",
-            "task": "c",
-            "question": "Can four measurements tell three species apart?",
-            "learn": "Your first classifier and confusion matrix. Almost every model does well "
-            "here, which is a lesson in itself.",
-        },
-    ]
+    """Bundled practice datasets for the Home page, built from their data cards."""
     available: list[dict[str, Any]] = []
-    for sample in samples:
-        path = Path(sample["path"])
-        if not path.exists():
-            continue
-        rows, columns = _sample_shape(path)
+    for card in list_cards(BASE_DIR / "examples"):
+        rows, columns = _sample_shape(Path(card["path"]))
+        n_excluded = len(card.get("exclude") or [])
         available.append(
-            {**sample, "path": str(path), "rows": rows, "n_inputs": columns - 1}
+            {
+                **card,
+                "label": f"Start with {card['title']}",
+                "task_label": TASK_LABELS.get(card["task"], card["task"]),
+                "rows": rows,
+                "n_inputs": columns - 1 - n_excluded,
+            }
         )
     return available
+
+
+@app.get("/data/{kind}", response_class=HTMLResponse)
+async def data_card_page(request: Request, kind: str) -> HTMLResponse:
+    """Full data card for one bundled dataset (P4-01)."""
+    sample = next((s for s in _available_samples() if s["kind"] == kind), None)
+    if not sample:
+        return HTMLResponse("Not found", status_code=404)
+    return templates.TemplateResponse("datacard.html", {"request": request, "card": sample})
 
 
 @app.get("/favicon.ico")
@@ -291,10 +271,36 @@ async def home(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/missions", response_class=HTMLResponse)
+async def missions_page(request: Request) -> HTMLResponse:
+    """Guided missions (P4-05)."""
+    titles = {s["kind"]: s["title"] for s in _available_samples()}
+    missions = [
+        {**m, "dataset_title": titles.get(m["dataset"], m["dataset"])}
+        for m in missions_for_display()
+        if m["dataset"] in titles
+    ]
+    return templates.TemplateResponse("missions.html", {"request": request, "missions": missions})
+
+
+def _mission_for_workspace(ws: Optional[str]) -> Optional[dict[str, Any]]:
+    """The mission a workspace was started for, for the panel on every step page."""
+    if not ws:
+        return None
+    mission = get_mission((_load_manifest(ws) or {}).get("mission"))
+    return asdict(mission) if mission else None
+
+
+templates.env.globals["mission_for"] = _mission_for_workspace
+
+
 @app.post("/sample/start")
-async def start_sample(kind: str = Form(...)) -> RedirectResponse:
+async def start_sample(kind: Optional[str] = Form(None), mission: Optional[str] = Form(None)) -> RedirectResponse:
     sample_by_kind = {sample["kind"]: sample for sample in _available_samples()}
-    sample = sample_by_kind.get(kind)
+    chosen = get_mission(mission)
+    if chosen:
+        kind = chosen.dataset
+    sample = sample_by_kind.get(kind or "")
     if not sample:
         return RedirectResponse(url="/", status_code=303)
     ws_id = create_sample_workspace(
@@ -302,6 +308,8 @@ async def start_sample(kind: str = Form(...)) -> RedirectResponse:
         workspace_dir=WORKSPACE_DIR,
         target=sample["target"],
         task=sample["task"],
+        exclude=sample.get("exclude") or [],
+        mission=chosen.id if chosen else None,
     )
     return RedirectResponse(url=f"/correlation?ws_id={quote(ws_id)}", status_code=303)
 

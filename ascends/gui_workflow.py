@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Optional, Any
 from uuid import uuid4
 
 import pandas as pd
@@ -54,7 +54,7 @@ def build_workflow_steps(
         {
             "label": "4 Plan next",
             "short_label": "Plan next",
-            "href": "/predict",
+            "href": f"/predict?ws_id={ws_id}" if ws_id else "/predict",
             "active": path.startswith("/predict"),
             "complete": bool(prediction_done),
             "accent": True,
@@ -62,7 +62,15 @@ def build_workflow_steps(
     ]
 
 
-def create_sample_workspace(*, sample_csv: Path, workspace_dir: Path, target: str, task: str = "r") -> str:
+def create_sample_workspace(
+    *,
+    sample_csv: Path,
+    workspace_dir: Path,
+    target: str,
+    task: str = "r",
+    exclude: Optional[list[str]] = None,
+    mission: Optional[str] = None,
+) -> str:
     """Create a workspace manifest pointing at a bundled sample CSV."""
     df = pd.read_csv(sample_csv, nrows=1)
     columns = list(df.columns)
@@ -73,13 +81,16 @@ def create_sample_workspace(*, sample_csv: Path, workspace_dir: Path, target: st
     manifest = {
         "csv_path": str(sample_csv),
         "columns": columns,
-        "inputs": [column for column in columns if column != target],
+        # Columns the data card keeps out of the inputs (e.g. a second target).
+        "inputs": [column for column in columns if column != target and column not in (exclude or [])],
         "target": target,
         "task": task,
         "train_params": {"task": task, "model": "rf", "test_size": 0.2, "seed": 42, "resample": False},
-        "selected": columns,
+        "selected": [column for column in columns if column not in (exclude or [])],
         "sample_data": sample_csv.name,
     }
+    if mission:
+        manifest["mission"] = mission
     ws_dir = workspace_dir / ws_id
     ws_dir.mkdir(parents=True, exist_ok=True)
     (ws_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

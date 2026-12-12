@@ -112,10 +112,10 @@
   <section class="home-section" id="practice" aria-labelledby="practice-title">
     <div class="home-section-head">
       <h2 id="practice-title">Practice on a dataset first</h2>
-      <p>Learn the buttons on data we know well, then bring your own. Each one opens in Explore with the target already set.</p>
+      <p>Learn the buttons on data we know well, then bring your own. Each one opens in Explore with the target already set. Want a goal? Try a <a href="/missions">mission</a>: a 10-minute task that teaches one idea.</p>
     </div>
     <div class="home-samples">
-      {% for sample in sample_data %}
+      {% for sample in sample_data if sample.featured %}
       <article class="home-sample{% if loop.first %} home-sample-featured{% endif %}">
         <div class="home-sample-tags">
           <span class="home-tag">{{ sample.domain }}</span>
@@ -133,9 +133,30 @@
         <form action="/sample/start" method="post" class="home-sample-form">
           <input type="hidden" name="kind" value="{{ sample.kind }}">
           <button class="home-btn {% if loop.first %}home-btn-primary{% else %}home-btn-secondary{% endif %}" type="submit" aria-label="{{ sample.label }}">Open in Explore</button>
+          <a class="home-sample-about" href="/data/{{ sample.kind }}">About this data</a>
         </form>
       </article>
       {% endfor %}
+    </div>
+    <div class="home-more-samples">
+      <h3>More practice datasets</h3>
+      <ul>
+        {% for sample in sample_data if not sample.featured %}
+        <li>
+          <div>
+            <strong>{{ sample.title }}</strong> <span class="home-tag">{{ sample.domain }}</span> <span class="home-tag home-tag-task">{{ sample.task_label }}</span>
+            <p>{{ sample.question }} <span class="home-more-meta">{{ sample.rows }} rows · {{ sample.n_inputs }} inputs</span></p>
+          </div>
+          <div class="home-more-actions">
+            <a href="/data/{{ sample.kind }}">About</a>
+            <form action="/sample/start" method="post">
+              <input type="hidden" name="kind" value="{{ sample.kind }}">
+              <button class="home-btn home-btn-secondary" type="submit" aria-label="{{ sample.label }}">Open</button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
     </div>
   </section>
   {% endif %}

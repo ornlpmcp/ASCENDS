@@ -92,8 +92,8 @@ uv run ascends gui
 
 ```bash
 uv run ascends correlation \
-  --csv examples/BostonHousing.csv \
-  --target medv \
+  --csv examples/concrete.csv \
+  --target Strength \
   --task r \
   --metrics pearson,spearman,mi,dcor \
   --view wide
@@ -102,9 +102,9 @@ uv run ascends correlation \
 ### Regression train/predict example
 
 ```bash
-uv run ascends train --csv examples/BostonHousing.csv --target medv --task r --model rf --out runs/boston_rf
-uv run ascends parity-plot runs/boston_rf --scope combined --out runs/boston_rf
-uv run ascends predict runs/boston_rf --csv examples/BostonHousing_test.csv --out runs/boston_rf/predict
+uv run ascends train --csv examples/fatigue.csv --target Fatigue --task r --model rf --out runs/fatigue_rf
+uv run ascends parity-plot runs/fatigue_rf --scope combined --out runs/fatigue_rf
+uv run ascends predict runs/fatigue_rf --csv examples/fatigue_inputs_sample50.csv --out runs/fatigue_rf/predict --uncertainty
 ```
 
 ## Test Strategy
@@ -199,7 +199,13 @@ Windows launchers are also generated:
 
 ## Dataset References
 
-- `examples/BostonHousing.csv` (regression)
-- `examples/BostonHousing_test.csv` (regression inference)
-- `examples/iris.csv` (classification)
-- `examples/fatigue.csv` (materials-related sample)
+Every bundled CSV has a `<name>.card.json` data card next to it with source,
+license, column units, and teaching notes (loaded by `ascends/core/datacards.py`).
+
+- `examples/fatigue.csv` + `fatigue_inputs_sample50.csv` (regression, Plan next demo)
+- `examples/concrete.csv` (regression, CC BY 4.0)
+- `examples/airfoil_noise.csv` (regression, CC BY 4.0)
+- `examples/energy_efficiency.csv` (regression, two targets, CC BY 4.0)
+- `examples/machine_failure.csv` (imbalanced classification, CC BY 4.0)
+- `examples/iris.csv` + `iris_test.csv` (classification, CC BY 4.0)
+- `examples/BostonHousing.csv` + `BostonHousing_test.csv` (kept as a lesson on questioning inputs)

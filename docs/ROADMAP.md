@@ -134,7 +134,7 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ---
 
-## Phase 3 — Plan next `In progress`
+## Phase 3 — Plan next `Done (Windows check with P5-06)`
 
 Goal: a trained model helps the user choose the next experiment.
 
@@ -157,16 +157,17 @@ Goal: a trained model helps the user choose the next experiment.
 
 ---
 
-## Phase 4 — Learn by doing `Planned`
+## Phase 4 — Learn by doing `Done`
 
 Goal: a student can learn the loop without a teacher in the room.
 
-- [ ] **P4-01 Data cards** — For each bundled dataset: source, license, column meanings and units, target, and "what you can learn from it". Shown in the GUI and stored next to the CSV.
-- [ ] **P4-02 Boston housing decision** — Replace with a dataset without the racially derived `b` column (e.g. California housing), or keep it as an explicit lesson on questioning inputs.
-- [ ] **P4-03 More engineering datasets** — Candidates: concrete compressive strength, airfoil self-noise, building energy efficiency, combined-cycle power plant. Check each license before bundling.
-- [ ] **P4-04 Imbalanced classification example** — An engineering pass/fail or defect dataset where accuracy is misleading and F1 matters.
-- [ ] **P4-05 In-app guided missions** — Short task cards, e.g. "train Linear on one input, then RF on all inputs — what changed?", "overfit on purpose", "question the top SHAP feature".
-- [ ] **P4-06 `tutorials/` walkthroughs** — Markdown walkthroughs that match the missions, usable in a lab course.
+- [x] **P4-01 Data cards** — For each bundled dataset: source, license, column meanings and units, target, and "what you can learn from it". Shown in the GUI and stored next to the CSV.
+- [x] **P4-02 Boston housing decision** — Replace with a dataset without the racially derived `b` column (e.g. California housing), or keep it as an explicit lesson on questioning inputs.
+- [x] **P4-03 More engineering datasets** — Candidates: concrete compressive strength, airfoil self-noise, building energy efficiency, combined-cycle power plant. Check each license before bundling.
+- [x] **P4-04 Imbalanced classification example** — An engineering pass/fail or defect dataset where accuracy is misleading and F1 matters.
+- [x] **P4-05 In-app guided missions** — Short task cards, e.g. "train Linear on one input, then RF on all inputs — what changed?", "overfit on purpose", "question the top SHAP feature".
+- [x] **P4-06 `tutorials/` walkthroughs** — Markdown walkthroughs that match the missions, usable in a lab course.
+- Notes (2026-12-12): Boston was replaced as the default regression sample by concrete strength and kept as a lesson (P4-02). Added concrete, airfoil self-noise, building energy efficiency, and AI4I machine failure, all CC BY 4.0 from the UCI repository (P4-03/04). F1, precision, and recall are now macro averages so a rare class counts; with weighted F1 the always-"ok" baseline scored 0.95. Nine missions with matching walkthroughs; every claim in their notes was measured with seed 42.
 
 ---
 

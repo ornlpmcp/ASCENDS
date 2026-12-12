@@ -1,0 +1,101 @@
+{
+  "kind": "boston",
+  "order": 7,
+  "featured": false,
+  "title": "Boston housing (a lesson on inputs)",
+  "domain": "Lesson",
+  "task": "r",
+  "target": "medv",
+  "question": "What should you do when a column encodes an assumption you would not accept?",
+  "summary": "1970 census tracts around Boston with neighbourhood statistics and median home value.",
+  "learn": "Kept as a lesson. Column b is computed from the share of Black residents. Train with and without it, and ask whether a model should use it at all.",
+  "source": {
+    "name": "Harrison and Rubinfeld, via the StatLib archive",
+    "citation": "D. Harrison, D. L. Rubinfeld, \"Hedonic housing prices and the demand for clean air\", Journal of Environmental Economics and Management 5, 81–102 (1978).",
+    "url": "https://doi.org/10.1016/0095-0696(78)90006-2"
+  },
+  "license": {
+    "name": "No explicit license; widely redistributed for teaching",
+    "url": ""
+  },
+  "columns": [
+    {
+      "name": "crim",
+      "unit": "—",
+      "meaning": "Per-capita crime rate by town"
+    },
+    {
+      "name": "zn",
+      "unit": "%",
+      "meaning": "Residential land zoned for lots over 25,000 sq ft"
+    },
+    {
+      "name": "indus",
+      "unit": "%",
+      "meaning": "Non-retail business acres"
+    },
+    {
+      "name": "chas",
+      "unit": "0/1",
+      "meaning": "1 if the tract bounds the Charles River"
+    },
+    {
+      "name": "nox",
+      "unit": "ppm (×10)",
+      "meaning": "Nitric-oxide concentration"
+    },
+    {
+      "name": "rm",
+      "unit": "rooms",
+      "meaning": "Average rooms per dwelling"
+    },
+    {
+      "name": "age",
+      "unit": "%",
+      "meaning": "Owner-occupied units built before 1940"
+    },
+    {
+      "name": "dis",
+      "unit": "—",
+      "meaning": "Weighted distance to five employment centres"
+    },
+    {
+      "name": "rad",
+      "unit": "index",
+      "meaning": "Accessibility to radial highways"
+    },
+    {
+      "name": "tax",
+      "unit": "$ per $10,000",
+      "meaning": "Property-tax rate"
+    },
+    {
+      "name": "ptratio",
+      "unit": "—",
+      "meaning": "Pupil–teacher ratio by town"
+    },
+    {
+      "name": "b",
+      "unit": "—",
+      "meaning": "1000 × (Bk − 0.63)², where Bk is the share of Black residents"
+    },
+    {
+      "name": "lstat",
+      "unit": "%",
+      "meaning": "Lower-status share of the population"
+    },
+    {
+      "name": "medv",
+      "unit": "$1000s",
+      "meaning": "Median value of owner-occupied homes (target)"
+    }
+  ],
+  "lessons": [
+    "The b column builds a racial assumption into the data; scikit-learn removed this dataset in version 1.2 for that reason.",
+    "medv is capped at 50, so the most expensive tracts all look the same to the model."
+  ],
+  "cautions": [
+    "Column b is racially derived. Do not use this dataset to draw conclusions about people or places."
+  ],
+  "file": "BostonHousing.csv"
+}

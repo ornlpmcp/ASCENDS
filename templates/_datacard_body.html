@@ -1,0 +1,24 @@
+{# Data card body: expects `card`. #}
+<p>{{ card.summary }}</p>
+<dl class="card-meta">
+  <div><dt>Target</dt><dd><code>{{ card.target }}</code> ({{ 'classification' if card.task == 'c' else 'regression' }})</dd></div>
+  {% if card.exclude %}<div><dt>Left out of inputs</dt><dd>{% for c in card.exclude %}<code>{{ c }}</code>{{ ', ' if not loop.last }}{% endfor %}</dd></div>{% endif %}
+  <div><dt>Source</dt><dd>{% if card.source.url %}<a href="{{ card.source.url }}" rel="noopener" target="_blank">{{ card.source.name }}</a>{% else %}{{ card.source.name }}{% endif %}</dd></div>
+  <div><dt>License</dt><dd>{% if card.license.url %}<a href="{{ card.license.url }}" rel="noopener" target="_blank">{{ card.license.name }}</a>{% else %}{{ card.license.name }}{% endif %}</dd></div>
+</dl>
+{% for c in card.cautions or [] %}<div class="notice notice-warning">{{ c }}</div>{% endfor %}
+<div class="table-wrap">
+  <table class="table table-compact datacard-columns">
+    <thead><tr><th>Column</th><th>Unit</th><th>Meaning</th></tr></thead>
+    <tbody>
+      {% for col in card.columns %}
+        <tr class="{{ 'is-target' if col.name == card.target else '' }}"><td><code>{{ col.name }}</code></td><td>{{ col.unit }}</td><td>{{ col.meaning }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if card.lessons %}
+  <h3 class="datacard-h">What you can learn from it</h3>
+  <ul class="list">{% for l in card.lessons %}<li>{{ l }}</li>{% endfor %}</ul>
+{% endif %}
+<p class="field-help">Cite: {{ card.source.citation }}</p>

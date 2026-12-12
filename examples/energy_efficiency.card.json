@@ -1,0 +1,82 @@
+{
+  "kind": "energy",
+  "order": 4,
+  "featured": false,
+  "title": "Building energy efficiency",
+  "domain": "Buildings",
+  "task": "r",
+  "target": "HeatingLoad",
+  "exclude": [
+    "CoolingLoad"
+  ],
+  "question": "Which shape and glazing choices drive a building's heating load?",
+  "summary": "768 simulated buildings that differ in shape, orientation, and glazing, with simulated heating and cooling loads.",
+  "learn": "Simulated data has no measurement noise, so scores can look suspiciously perfect. CoolingLoad is left out of the inputs: it is a second answer, not a cause.",
+  "source": {
+    "name": "UCI Machine Learning Repository: Energy Efficiency (Tsanas and Xifara)",
+    "citation": "A. Tsanas, A. Xifara, \"Accurate quantitative estimation of energy performance of residential buildings using statistical machine learning tools\", Energy and Buildings 49, 560–567 (2012). Dataset: https://doi.org/10.24432/C51307",
+    "url": "https://archive.ics.uci.edu/dataset/242/energy+efficiency"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "columns": [
+    {
+      "name": "Compactness",
+      "unit": "—",
+      "meaning": "Relative compactness"
+    },
+    {
+      "name": "SurfaceArea",
+      "unit": "m²",
+      "meaning": "Surface area"
+    },
+    {
+      "name": "WallArea",
+      "unit": "m²",
+      "meaning": "Wall area"
+    },
+    {
+      "name": "RoofArea",
+      "unit": "m²",
+      "meaning": "Roof area"
+    },
+    {
+      "name": "Height",
+      "unit": "m",
+      "meaning": "Overall height"
+    },
+    {
+      "name": "Orientation",
+      "unit": "code",
+      "meaning": "Orientation, coded 2–5"
+    },
+    {
+      "name": "GlazingArea",
+      "unit": "fraction",
+      "meaning": "Glazing area as a fraction of floor area (0, 0.10, 0.25, 0.40)"
+    },
+    {
+      "name": "GlazingDistribution",
+      "unit": "code",
+      "meaning": "How the glazing is distributed over the facades, coded 0–5"
+    },
+    {
+      "name": "HeatingLoad",
+      "unit": "kWh/m²",
+      "meaning": "Heating load (target)"
+    },
+    {
+      "name": "CoolingLoad",
+      "unit": "kWh/m²",
+      "meaning": "Cooling load (a second target; not an input)"
+    }
+  ],
+  "lessons": [
+    "Add CoolingLoad back as an input and watch the score jump: that is target leakage, a column you would not know before the experiment.",
+    "Orientation barely matters here. A useless input is a finding too."
+  ],
+  "cautions": [],
+  "file": "energy_efficiency.csv"
+}

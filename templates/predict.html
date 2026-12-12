@@ -12,6 +12,7 @@
     <div class="card-body">
       <p class="field-help">Upload a CSV of conditions you have <strong>not</strong> tested yet, with the same input columns the model was trained on. ASCENDS predicts each row, says how sure it is, and suggests which to test first.</p>
       <form action="/predict/run" method="post" enctype="multipart/form-data" class="plan-form" data-loading="true" data-loading-msg="Scoring candidates…">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
         <div class="field">
           <label for="run_name">Saved model</label>
           <select id="run_name" name="run_name" class="select select-wide">
@@ -37,6 +38,7 @@
         <details class="plan-generate mt-2" {{ 'open' if gen_method else '' }}>
           <summary>No candidate file? Generate candidates inside ranges you choose</summary>
           <form action="/predict/generate" method="post" data-loading="true" data-loading-msg="Generating and scoring candidates…">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
             <input type="hidden" name="run_name" value="{{ selected_run }}">
             <input type="hidden" name="goal" value="{{ goal or 'max' }}">
             <p class="field-help">Each range starts at what <code>{{ selected_run }}</code> was trained on. Narrow a range to what you can actually make; set low = high to hold an input fixed. Going outside the training range makes the model guess.</p>
@@ -65,6 +67,7 @@
         <p class="field-help mt-2">{{ gen_unavailable }}</p>
       {% endif %}
       <form action="/predict/demo" method="post" class="plan-demo" data-loading="true" data-loading-msg="Training the fatigue model and scoring 50 steels…">
+        {% if ws_id %}<input type="hidden" name="ws_id" value="{{ ws_id }}">{% endif %}
         <span class="field-help">New here? Score 50 untested steels with a fatigue-strength model.</span>
         <button class="btn btn-sm btn-ghost" type="submit">Try the fatigue example</button>
       </form>

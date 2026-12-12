@@ -71,8 +71,10 @@ The GUI is organized as a three-step flow:
 
 From the Home page, you can start immediately with bundled sample data:
 
-- **Start with Sample Regression Data** uses Boston Housing and selects `medv` as the target.
-- **Start with Sample Classification Data** uses Iris and opens Train with Classification selected by default.
+- **Steel fatigue**, **Concrete strength**, and **Machine failure** are the featured samples; airfoil noise, building energy, Iris, and Boston housing are listed below them.
+- Each dataset has a data card (source, license, column units, and what to learn from it): **About this data** on the Home page, and **About this data** in Explore.
+- Boston housing is kept only as a lesson on questioning inputs: its `b` column is racially derived. See `examples/BostonHousing.card.json`.
+- **Missions** (top bar) are short guided tasks; the matching lab walkthroughs are in [`tutorials/`](tutorials/README.md).
 
 All processing runs locally in your browser-backed desktop session.
 
@@ -110,10 +112,10 @@ Open: `http://127.0.0.1:7777`
 ## CLI Examples
 
 ```bash
-uv run ascends correlation --csv examples/BostonHousing.csv --target medv --task r --view wide
-uv run ascends train --csv examples/BostonHousing.csv --target medv --task r --model rf --out runs/boston_rf
-uv run ascends parity-plot runs/boston_rf --scope combined --out runs/boston_rf
-uv run ascends predict runs/boston_rf --csv examples/BostonHousing_test.csv --out runs/boston_rf/predict
+uv run ascends correlation --csv examples/concrete.csv --target Strength --task r --view wide
+uv run ascends train --csv examples/fatigue.csv --target Fatigue --task r --model rf --out runs/fatigue_rf
+uv run ascends parity-plot runs/fatigue_rf --scope combined --out runs/fatigue_rf
+uv run ascends predict runs/fatigue_rf --csv examples/fatigue_inputs_sample50.csv --out runs/fatigue_rf/predict --uncertainty
 uv run ascends predict runs/iris_rf --csv examples/iris_test.csv --out runs/iris_rf/predict
 ```
 
