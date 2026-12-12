@@ -30,6 +30,9 @@ KEEP_DIRS = {
     ("numpy", "testing"),
 }
 STRIP_SUFFIXES = {".pyi", ".pyx", ".pxd"}
+# Top-level folders of the bundled standard library that never run in ASCENDS:
+# CPython's own test suite (about 60 MB), the IDLE editor, and pip bootstrap.
+STDLIB_STRIP = {"test", "idlelib", "ensurepip"}
 SMOKE_IMPORTS = "import ascends_server, ascends.cli, shap, numba, sklearn.ensemble, scipy.stats, matplotlib; print(\"ok\")"
 
 
@@ -43,6 +46,16 @@ def site_packages(app_dir: Path) -> Path:
 
 def dir_size(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink())
+
+
+def strip_stdlib(stdlib: Path) -> int:
+    removed = 0
+    for name in STDLIB_STRIP:
+        path = stdlib / name
+        if path.is_dir():
+            removed += dir_size(path)
+            shutil.rmtree(path)
+    return removed + strip(stdlib)
 
 
 def strip(site: Path) -> int:
@@ -88,13 +101,16 @@ def main(argv: list[str]) -> None:
     site = site_packages(app_dir)
     before = dir_size(app_dir)
     freed = strip(site)
+    prefix = Path(sys.prefix).resolve()
+    # Windows keeps the standard library in Lib, other systems in lib/python3.x.
+    pattern = "Lib" if os.name == "nt" else "lib/python3*"
+    stdlibs = [p for p in prefix.glob(pattern) if p.is_dir()] if app_dir in prefix.parents else []
+    for stdlib in stdlibs:
+        freed += strip_stdlib(stdlib)
     print(f"[ASCENDS] Removed {freed / 1e6:.0f} MB of tests, caches, and sources not needed at run time")
     project = app_dir / "ASCENDS"
-    stdlib = Path(sys.prefix).resolve()
-    precompile([site, project / "ascends", project / "ascends_server.py"])
     # The bundled standard library too, when it lives inside this bundle.
-    if app_dir in stdlib.parents:
-        precompile([p for p in stdlib.glob("lib/python*") if p.is_dir()] + [p for p in [stdlib / "Lib"] if p.is_dir()])
+    precompile([site, project / "ascends", project / "ascends_server.py", *stdlibs])
     smoke_test(app_dir, site)
     after = dir_size(app_dir)
     print(f"[ASCENDS] app folder: {before / 1e6:.0f} MB before, {after / 1e6:.0f} MB after (with .pyc)")

@@ -32,6 +32,7 @@
 
 ### Changed
 
+- Faster first start: distance correlation (dcor) is imported only when used, since it compiles numba code on import. macOS bundle: first start 35 s → 13.6 s, later starts 3.3 s → 1.4 s.
 - Bundles: the unzipped folder now holds only **Start ASCENDS** and `START HERE.txt`; everything else is in `app/`. Python files are precompiled at build time, and test suites and caches are removed from the package environment.
 - Saved runs are kept next to the app (`runs/` beside `workspace/`) instead of the folder ASCENDS was started from; `ASCENDS_RUNS_DIR` overrides.
 - Concrete strength replaces Boston housing as the sample regression dataset. Boston stays as a lesson on questioning inputs (its `b` column is racially derived).
@@ -48,6 +49,7 @@
 
 ### Fixed
 
+- macOS bundle zips were stored uncompressed (753 MB); they are compressed now (232 MB).
 - Models trained from the CLI showed "—" for score and date in the saved-models list.
 - Training no longer blocks the server, so other pages respond while a model trains.
 - Browsers kept running old JavaScript and CSS after an update; static files now carry a version in their URL.

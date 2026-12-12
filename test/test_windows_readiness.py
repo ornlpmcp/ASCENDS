@@ -64,3 +64,13 @@ def test_ambiguous_western_bytes_are_not_read_as_korean() -> None:
     raw = "Temp (°C),Ø mm,Strength\n850,10,412.5\n".encode("cp1252")
     text, encoding = decode_csv_bytes(raw)
     assert encoding == "cp1252" and "°C" in text
+
+
+def test_app_start_does_not_import_dcor() -> None:
+    """dcor compiles numba code on import; keep it out of app start-up."""
+    import subprocess
+    import sys
+
+    code = "import sys, ascends_server; print('dcor' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert out.stdout.strip().splitlines()[-1] == "False"

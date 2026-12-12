@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 from sklearn.feature_selection import mutual_info_regression, mutual_info_classif
-import dcor
 
 
 def _safe_neighbors(n: int, default: int = 3) -> int:
@@ -101,6 +100,10 @@ def score_feature(
                 len(x_values), DCOR_MAX_ROWS, replace=False
             )
             x_values, y_values = x_values[idx], y_values[idx]
+        # Imported here: dcor compiles numba code on import (about 8 s on a
+        # fresh install), which would otherwise slow every app start.
+        import dcor
+
         score = dcor.distance_correlation(x_values, y_values)
     else:
         raise ValueError(f"Unsupported correlation metric: {metric!r}")

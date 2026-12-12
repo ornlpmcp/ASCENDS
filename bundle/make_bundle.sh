@@ -267,6 +267,8 @@ with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         rel = path.relative_to(dist_dir)
         # Keep file times (ZipInfo defaults to 1980).
         info = zipfile.ZipInfo(str(rel), date_time=time.localtime(path.lstat().st_mtime)[:6])
+        # writestr() uses the ZipInfo's own compression, which defaults to none.
+        info.compress_type = zipfile.ZIP_DEFLATED
         stat_result = path.lstat()
         mode = stat_result.st_mode
         info.external_attr = (mode & 0xFFFF) << 16
