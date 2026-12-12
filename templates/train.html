@@ -237,6 +237,25 @@
                   <em>Parity plot with embedded metrics will render here after training.</em>
                 {% endif %}
               </div>
+              {% if residual_img_url %}
+                <div class="plot-box mt-2">
+                  <img src="{{ residual_img_url }}" alt="Residual plot">
+                </div>
+              {% endif %}
+              {% if parity_img_url and ws_id %}
+                <div class="learning-curve mt-2">
+                  {% if learning_curve_url %}
+                    <div class="plot-box"><img src="{{ learning_curve_url }}" alt="Learning curve"></div>
+                    <div class="notice notice-info">{{ learning_curve_advice }}</div>
+                  {% else %}
+                    <form action="/train/learning-curve" method="post" class="form-row">
+                      <input type="hidden" name="ws_id" value="{{ ws_id }}">
+                      <button class="btn btn-sm" type="submit">Would more experiments help?</button>
+                      <small class="muted">Retrains on growing subsets of the training rows (learning curve).</small>
+                    </form>
+                  {% endif %}
+                </div>
+              {% endif %}
               {% if plot_guidance %}
                 <div class="notice notice-info">{{ plot_guidance }}</div>
               {% endif %}

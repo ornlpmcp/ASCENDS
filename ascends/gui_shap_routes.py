@@ -77,6 +77,9 @@ def _add_training_outputs(ctx: dict[str, Any], rec: dict[str, Any] | None) -> No
     ctx["metrics_train"] = rec.get("metrics_train")
     ctx["metrics_test"] = rec.get("metrics_test")
     ctx["parity_img_url"] = rec.get("parity_img_url")
+    ctx.update(rec.get("display") or {})
+    if rec.get("params"):
+        ctx["train_params"] = rec["params"]
 
 
 def _add_shap_table(ctx: dict[str, Any], ws_dir: Path) -> None:

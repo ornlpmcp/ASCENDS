@@ -114,9 +114,9 @@ Goal: the user can tell whether to trust the model and why it predicts what it p
 
 ### 2B. Visuals that teach
 
-- [ ] **P2-05 Feature vs. target scatter in Explore** — Click a feature to see its scatter plot with the target, so Pearson vs. MI differences become visible.
-- [ ] **P2-06 Residual plot** — Residuals vs. predicted value next to the parity plot.
-- [ ] **P2-07 Learning curve** — Score vs. number of training rows: "would more experiments help?"
+- [x] **P2-05 Feature vs. target scatter in Explore** — Click a feature to see its scatter plot with the target, so Pearson vs. MI differences become visible.
+- [x] **P2-06 Residual plot** — Residuals vs. predicted value next to the parity plot.
+- [x] **P2-07 Learning curve** — Score vs. number of training rows: "would more experiments help?"
 - [ ] **P2-08 Model comparison** — Run several models on the same split and show one table and one chart; later, compare saved runs side by side. *(model comparison view carried over from v0.6.0)*
 
 ### 2C. Consistent UI

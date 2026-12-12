@@ -148,3 +148,84 @@ def save_confusion_plot(
     fig.savefig(out_png, bbox_inches="tight")
     plt.close(fig)
     return f"/static/workspace/{ws_id}/train/confusion.png?ts={int(time.time())}"
+
+
+def save_residual_plot(
+    static_dir: Path,
+    ws_id: str,
+    y_train: np.ndarray,
+    y_pred_train: np.ndarray,
+    y_test: np.ndarray,
+    y_pred_test: np.ndarray,
+) -> str:
+    """Save residual (actual - predicted) vs. predicted and return its static URL."""
+    out_png = train_img_dir(static_dir, ws_id) / "residuals.png"
+    res_train = np.asarray(y_train, dtype=float) - np.asarray(y_pred_train, dtype=float)
+    res_test = np.asarray(y_test, dtype=float) - np.asarray(y_pred_test, dtype=float)
+
+    fig, ax = plt.subplots(figsize=(8.0, 4.4), dpi=200)
+    ax.axhline(0, linestyle="--", linewidth=1.0, color="#6b7280")
+    ax.scatter(y_pred_train, res_train, s=12, alpha=0.45, label="Train")
+    ax.scatter(y_pred_test, res_test, s=18, alpha=0.85, marker="x", label="Test")
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("Actual − predicted")
+    ax.set_title("Residuals: no pattern is good; a curve or funnel means something is missed")
+    ax.legend(loc="best", frameon=True)
+    fig.tight_layout()
+    fig.savefig(out_png, bbox_inches="tight")
+    plt.close(fig)
+    return f"/static/workspace/{ws_id}/train/residuals.png?ts={int(time.time())}"
+
+
+def save_learning_curve_plot(static_dir: Path, ws_id: str, curve: dict[str, Any]) -> str:
+    """Save a learning curve PNG (score vs. training rows) and return its static URL."""
+    out_png = train_img_dir(static_dir, ws_id) / "learning_curve.png"
+    sizes = np.asarray(curve["sizes"])
+    val = np.asarray(curve["val_mean"])
+    std = np.asarray(curve["val_std"])
+
+    fig, ax = plt.subplots(figsize=(8.0, 4.4), dpi=200)
+    ax.plot(sizes, curve["train_mean"], marker="o", label="Train rows")
+    ax.plot(sizes, val, marker="o", label="Validation (cross-validated)")
+    ax.fill_between(sizes, val - std, val + std, alpha=0.18)
+    ax.set_xlabel("Number of training rows")
+    ax.set_ylabel(curve["metric"])
+    ax.set_title("Would more experiments help?")
+    ax.grid(alpha=0.25)
+    ax.legend(loc="lower right", frameon=True)
+    fig.tight_layout()
+    fig.savefig(out_png, bbox_inches="tight")
+    plt.close(fig)
+    return f"/static/workspace/{ws_id}/train/learning_curve.png?ts={int(time.time())}"
+
+
+def feature_target_png(df: pd.DataFrame, feature: str, target: str, task: str = "r") -> bytes:
+    """Scatter (regression) or per-class strip plot (classification) of one input vs. the target."""
+    import io
+
+    data = df[[feature, target]].copy()
+    data[feature] = pd.to_numeric(data[feature], errors="coerce")
+    fig, ax = plt.subplots(figsize=(6.4, 4.2), dpi=150)
+    if task == "c" or not pd.api.types.is_numeric_dtype(data[target]):
+        data = data.dropna()
+        classes = sorted(data[target].astype(str).unique())
+        rng = np.random.default_rng(0)
+        for i, cls in enumerate(classes):
+            vals = data.loc[data[target].astype(str) == cls, feature].to_numpy()
+            ax.scatter(vals, i + rng.uniform(-0.15, 0.15, len(vals)), s=14, alpha=0.6)
+        ax.set_yticks(range(len(classes)))
+        ax.set_yticklabels(classes)
+        ax.set_ylabel(target)
+    else:
+        data[target] = pd.to_numeric(data[target], errors="coerce")
+        data = data.dropna()
+        ax.scatter(data[feature], data[target], s=14, alpha=0.6)
+        ax.set_ylabel(target)
+    ax.set_xlabel(feature)
+    ax.set_title(f"{feature} vs. {target}  ({len(data)} rows)")
+    ax.grid(alpha=0.25)
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", bbox_inches="tight")
+    plt.close(fig)
+    return buf.getvalue()

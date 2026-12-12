@@ -168,6 +168,8 @@ def _render_report_html(
     if out_dir is not None:
         for fname, label in [
             ("parity.png", "Parity Plot"),
+            ("residuals.png", "Residuals"),
+            ("learning_curve.png", "Learning Curve"),
             ("confusion.png", "Confusion Matrix"),
             ("shap_importance.png", "Feature Importance"),
         ]:
@@ -177,6 +179,8 @@ def _render_report_html(
         ws_train_dir = static_dir / "workspace" / ws_id / "train"
         for fname, label, url_name in [
             ("parity.png", "Parity Plot", "parity.png"),
+            ("residuals.png", "Residuals", "residuals.png"),
+            ("learning_curve.png", "Learning Curve", "learning_curve.png"),
             ("confusion.png", "Confusion Matrix", "confusion.png"),
             ("shap_importance_ascends.png", "Feature Importance", "shap_importance_ascends.png"),
         ]:
@@ -313,6 +317,9 @@ def create_saved_run_router(
                 shutil.copyfile(parity_img, out_dir / "parity.png")
             if confusion_img.exists():
                 shutil.copyfile(confusion_img, out_dir / "confusion.png")
+            for extra in ("residuals.png", "learning_curve.png"):
+                if (ws_train_dir / extra).exists():
+                    shutil.copyfile(ws_train_dir / extra, out_dir / extra)
             if shap_img.exists():
                 shutil.copyfile(shap_img, out_dir / "shap_importance.png")
         except Exception as exc:

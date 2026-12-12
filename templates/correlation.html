@@ -255,6 +255,18 @@
               <img src="{{ chart_url }}" alt="correlation chart {{ active_metric }}">
             </div>
           </div>
+          {% if inputs and target and ws_id %}
+          <div class="subcard mt-3 feature-scatter">
+            <label for="scatter-feature"><strong>See one input against {{ target }}:</strong></label>
+            <select class="select" id="scatter-feature" data-ws="{{ ws_id }}">
+              {% for col in inputs %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+            </select>
+            <p class="muted small mt-1">Pearson only sees straight-line trends. If MI or dCor ranks an input high but Pearson does not, look for a curve here.</p>
+            <div class="chart-box chart-compact mt-2">
+              <img id="scatter-img" alt="Scatter of the selected input against {{ target }}">
+            </div>
+          </div>
+          {% endif %}
           {% else %}
           <div id="corr-chart" class="chart-placeholder mt-3">
             <em>Charts and tables will appear here after you run.</em>
@@ -266,4 +278,5 @@
     </div>
   </div>
 </section>
+<script src="/static/js/feature-scatter.js" defer></script>
 {% endblock content %}

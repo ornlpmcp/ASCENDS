@@ -7,7 +7,7 @@ same cross-validation numbers everywhere.
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -132,3 +132,66 @@ BASELINE_LABEL = {
     "regression": "always predict the training mean",
     "classification": "always predict the most common class",
 }
+
+
+LEARNING_CURVE_STEPS = 5
+
+
+def learning_curve_summary(
+    estimator, X, y, task: str, seed: int = DEFAULT_SEED, flexible: bool = False
+) -> Dict[str, Any]:
+    """Score vs. number of training rows, cross-validated on the training rows.
+
+    Answers "would more experiments help?". Returns sizes, train/validation
+    means and stds, the metric name, and a plain-language ``advice`` string.
+    """
+    from sklearn.base import clone
+    from sklearn.model_selection import learning_curve
+
+    task = canonicalize_task(task)
+    splitter, reason = cv_splitter(task, y, seed)
+    if splitter is None:
+        raise ValueError(reason or "Not enough rows for a learning curve.")
+    metric, scoring = ("R2", "r2") if task == "regression" else ("F1", "f1_weighted")
+    sizes, train_scores, val_scores = learning_curve(
+        clone(estimator),
+        X,
+        y,
+        cv=splitter,
+        scoring=scoring,
+        train_sizes=np.linspace(0.2, 1.0, LEARNING_CURVE_STEPS),
+        shuffle=True,
+        random_state=seed,
+        error_score=np.nan,
+    )
+    val_mean = np.nanmean(val_scores, axis=1)
+    val_std = np.nanstd(val_scores, axis=1)
+    train_mean = np.nanmean(train_scores, axis=1)
+    gain = float(val_mean[-1] - val_mean[-2])
+    gap = float(train_mean[-1] - val_mean[-1])
+    noise = max(0.01, float(val_std[-1]) / 2)
+    # Flexible models (forests, boosting, GP, kNN) fit training rows almost
+    # exactly by design, so their train/validation gap says little.
+    if gain > noise:
+        advice = (
+            f"Still improving: validation {metric} rose by {gain:.3f} over the last step. "
+            "More experiments will probably make the model better."
+        )
+    elif gap > 0.1 and not flexible:
+        advice = (
+            f"Levelled off with a gap of {gap:.2f} between train and validation {metric}. "
+            "More rows of the same kind help little; try new inputs or a simpler model."
+        )
+    else:
+        advice = (
+            f"Levelled off: validation {metric} barely changes with more rows. "
+            "To improve, measure new inputs or reduce measurement noise rather than repeat the same experiments."
+        )
+    return {
+        "metric": metric,
+        "sizes": [int(v) for v in sizes],
+        "train_mean": [float(v) for v in train_mean],
+        "val_mean": [float(v) for v in val_mean],
+        "val_std": [float(v) for v in val_std],
+        "advice": advice,
+    }

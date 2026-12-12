@@ -62,3 +62,23 @@ def test_importance_rows_accept_old_csvs() -> None:
     old = pd.DataFrame({"feature": ["a", "b"], "importance": [0.5, 0.1]})
     rows = importance_table_rows(old)
     assert rows[0] == {"feature": "a", "importance": 0.5, "direction": "", "direction_text": ""}
+
+
+def test_learning_curve_reports_sizes_and_advice() -> None:
+    from ascends.core.evaluation import learning_curve_summary
+
+    df = pd.read_csv(EXAMPLES / "BostonHousing.csv")
+    X, y = df.drop(columns=["medv"]), df["medv"]
+    curve = learning_curve_summary(make_model("r", "rf"), X, y, "r", 42, flexible=True)
+    assert len(curve["sizes"]) == 5 and curve["sizes"] == sorted(curve["sizes"])
+    assert curve["metric"] == "R2"
+    assert "simpler model" not in curve["advice"]
+
+
+def test_scatter_png_for_regression_and_classification() -> None:
+    from ascends.gui_plotting import feature_target_png
+
+    boston = pd.read_csv(EXAMPLES / "BostonHousing.csv")
+    assert feature_target_png(boston, "lstat", "medv", "r")[:4] == b"\x89PNG"
+    iris = pd.read_csv(EXAMPLES / "iris.csv")
+    assert feature_target_png(iris, iris.columns[0], "Name", "c")[:4] == b"\x89PNG"

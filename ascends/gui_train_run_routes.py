@@ -32,13 +32,15 @@ from ascends.core.data import (
     warn_non_ascii_columns,
 )
 from ascends.core.evaluation import (
+    DEFAULT_SEED,
     baseline_predictions,
     cross_validate_model,
     cv_headline,
+    learning_curve_summary,
     resolve_seed,
 )
 from ascends.utils.validation import task_code
-from ascends.core.interpret import explain_metrics
+from ascends.core.interpret import FLEXIBLE_MODELS, explain_metrics
 from ascends.core.models import is_model_available, list_supported_models, make_model, model_info
 from ascends.gui_interpretation import (
     format_cv_summary,
@@ -58,7 +60,12 @@ from ascends.gui_messages import (
     rows_removed_message,
     stratify_disabled_message,
 )
-from ascends.gui_plotting import save_confusion_plot, save_parity_plot
+from ascends.gui_plotting import (
+    save_confusion_plot,
+    save_learning_curve_plot,
+    save_parity_plot,
+    save_residual_plot,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +108,20 @@ def _save_confusion_plot(
     labels: list[Any],
 ) -> str:
     return save_confusion_plot(static_dir, ws_id, y_true, y_pred, labels)
+
+
+RESULT_DISPLAY_KEYS = (
+    "metrics_train",
+    "metrics_test",
+    "metrics_baseline",
+    "metric_interpretation",
+    "metric_help",
+    "metric_explanations",
+    "cv_summary_text",
+    "plot_guidance",
+    "parity_img_url",
+    "residual_img_url",
+)
 
 
 def _compute_cv_summary(
@@ -305,6 +326,10 @@ def create_train_run_router(
             attach_error_recovery(ctx, "train", ws_id=ws_id)
             return templates.TemplateResponse("train.html", ctx)
 
+        # Plots from an earlier model in this workspace would mislabel the report.
+        for stale in ("residuals.png", "learning_curve.png", "parity.png", "confusion.png"):
+            (static_dir / "workspace" / ws_id / "train" / stale).unlink(missing_ok=True)
+
         if task == "r":
 
             def _metrics_reg(y_true, y_pred):
@@ -338,6 +363,9 @@ def create_train_run_router(
                     y_pred_test,
                     ctx["metrics_train"],
                     ctx["metrics_test"],
+                )
+                ctx["residual_img_url"] = save_residual_plot(
+                    static_dir, ws_id, y_train, y_pred_train, y_test, y_pred_test
                 )
             except Exception as e:
                 ctx["train_error"] = friendly_error(e, "train")
@@ -412,6 +440,12 @@ def create_train_run_router(
             ),
             "cv_summary": ctx.get("cv_summary"),
             "parity_img_url": ctx.get("parity_img_url"),
+            # Everything the result panel shows, so other Train actions
+            # (SHAP, learning curve) can re-render it unchanged.
+            "display": {key: ctx[key] for key in RESULT_DISPLAY_KEYS if key in ctx},
+            "X_train": X_train,
+            "y_train": y_train,
+            "seed": seed_val,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "n_train": len(X_train),
             "n_test": len(X_test),
@@ -419,6 +453,48 @@ def create_train_run_router(
         }
 
         ctx["saved_runs"] = list_saved_runs()
+        return templates.TemplateResponse("train.html", ctx)
+
+    @router.post("/train/learning-curve", response_class=HTMLResponse)
+    async def train_learning_curve(request: Request, ws_id: str = Form(...)) -> HTMLResponse:
+        """Answer "would more experiments help?" for the last trained model."""
+        mf = load_manifest(ws_id) or {}
+        ctx: dict[str, Any] = {
+            "request": request,
+            "ws_id": ws_id,
+            "csv_path": mf.get("csv_path"),
+            "all_columns": mf.get("columns", []),
+            "selected": mf.get("selected", []),
+            "inputs": mf.get("inputs", []),
+            "target": mf.get("target"),
+            "train_params": mf.get("train_params", {"task": mf.get("task", "r")}),
+            "saved_runs": list_saved_runs(),
+        }
+        rec = last_train.get(ws_id)
+        if not rec or rec.get("X_train") is None:
+            ctx["train_error"] = "Train a model first, then check whether more experiments would help."
+            return templates.TemplateResponse("train.html", ctx)
+        ctx.update(rec.get("display") or {})
+        ctx["train_params"] = rec.get("params", ctx["train_params"])
+        try:
+            curve = learning_curve_summary(
+                rec["estimator"],
+                rec["X_train"],
+                rec["y_train"],
+                rec["params"].get("task", "r"),
+                rec.get("seed", DEFAULT_SEED),
+                flexible=str(rec["params"].get("model", "")).lower() in FLEXIBLE_MODELS,
+            )
+            ctx["learning_curve_url"] = save_learning_curve_plot(static_dir, ws_id, curve)
+            ctx["learning_curve_advice"] = curve["advice"]
+            rec.setdefault("display", {}).update(
+                {
+                    "learning_curve_url": ctx["learning_curve_url"],
+                    "learning_curve_advice": curve["advice"],
+                }
+            )
+        except Exception as e:
+            ctx["train_error"] = f"Learning curve failed: {friendly_error(e, 'train')}"
         return templates.TemplateResponse("train.html", ctx)
 
     return router

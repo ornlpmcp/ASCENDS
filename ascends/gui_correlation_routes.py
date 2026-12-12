@@ -11,7 +11,7 @@ from uuid import uuid4
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from ascends.core.data import NON_ASCII_COLUMN_MESSAGE, prepare_numeric_features, warn_non_ascii_columns
@@ -28,7 +28,7 @@ from ascends.gui_messages import (
 )
 from ascends.core.correlation import compute_correlations
 from ascends.utils.validation import task_code
-from ascends.gui_plotting import plot_metric_bars
+from ascends.gui_plotting import feature_target_png, plot_metric_bars
 
 logger = logging.getLogger(__name__)
 
@@ -557,6 +557,22 @@ def create_correlation_router(
         }
         _add_preview(ctx, mf.get("csv_path"), nrows=10)
         return templates.TemplateResponse("correlation.html", ctx)
+
+    @router.get("/correlation/scatter.png")
+    async def correlation_scatter(ws_id: str, feature: str) -> Response:
+        """One input against the target, so differences between metrics become visible."""
+        mf = load_manifest(ws_id) or {}
+        csv_path, target = mf.get("csv_path"), mf.get("target")
+        allowed = set(mf.get("inputs") or []) | set(mf.get("columns") or [])
+        if not csv_path or not target or feature not in allowed:
+            return Response(status_code=404)
+        try:
+            df = pd.read_csv(csv_path, usecols=[feature, target])
+            png = feature_target_png(df, feature, target, _current_task_from_manifest(mf))
+        except Exception as exc:
+            logger.warning("Scatter plot failed for %s: %s", feature, exc)
+            return Response(status_code=422)
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @router.get("/correlation/download_all")
     async def correlation_download_all(ws_id: str):
