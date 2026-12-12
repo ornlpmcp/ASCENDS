@@ -85,8 +85,9 @@ if [[ -n "$BUILD_PYTHON" ]]; then
   echo "[ASCENDS] Using Python for build only: $BUILD_PYTHON"
   UV_SYNC_ARGS+=(--python "$BUILD_PYTHON" --python-preference only-system)
 else
-  echo "[ASCENDS] Python 3.11 not found; using uv-managed Python for this platform."
-  UV_SYNC_ARGS+=(--python-preference managed)
+  echo "[ASCENDS] Python 3.11 not found; using uv-managed Python 3.11 for this platform."
+  # Pin 3.11: uv would otherwise pick its newest managed Python.
+  UV_SYNC_ARGS+=(--python 3.11 --python-preference only-managed)
 fi
 
 # ── Pre-build venv using build-machine uv ─────────────────────────────────────
@@ -124,7 +125,7 @@ echo "[ASCENDS] Bundling Python from: $PY_BASE_REAL"
 cp -R "$PY_BASE_REAL" "$BUNDLE_ROOT/python"
 
 if [[ "$OS_TAG" == "macOS" ]]; then
-  PYTHON_EXE="$(find "$BUNDLE_ROOT/python/bin" -maxdepth 1 -type f -name 'python3*' | head -n 1)"
+  PYTHON_EXE="$(find "$BUNDLE_ROOT/python/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
   PYTHON_DYLIB="$BUNDLE_ROOT/python/Python"
   if [[ -z "$PYTHON_EXE" || ! -x "$PYTHON_EXE" ]]; then
     echo "[ASCENDS] ERROR: bundled Python executable not found." >&2
@@ -144,7 +145,7 @@ fi
 
 # ── Slim and precompile (tests and caches out, unchecked-hash .pyc in) ───────
 echo "[ASCENDS] Slimming and precompiling..."
-BUNDLED_PY="$(find "$BUNDLE_ROOT/python/bin" -maxdepth 1 -name 'python3*' -type f | head -n 1)"
+BUNDLED_PY="$(find "$BUNDLE_ROOT/python/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
 PYTHONHOME="$BUNDLE_ROOT/python" "$BUNDLED_PY" "$ROOT_DIR/bundle/finish_bundle.py" "$BUNDLE_ROOT"
 if [[ -z "${ASCENDS_BUILD_UV_CACHE:-}" ]]; then
   rm -rf "$BUILD_UV_CACHE"
@@ -167,7 +168,7 @@ set -euo pipefail
 ROOT_DIR="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 PYTHON_BIN="\$ROOT_DIR/python/bin/python3"
 if [[ ! -x "\$PYTHON_BIN" ]]; then
-  PYTHON_BIN="\$(find "\$ROOT_DIR/python/bin" -maxdepth 1 -type f -name 'python3*' | head -n 1)"
+  PYTHON_BIN="\$(find "\$ROOT_DIR/python/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
 fi
 if [[ -z "\$PYTHON_BIN" || ! -x "\$PYTHON_BIN" ]]; then
   echo "[ASCENDS] ERROR: bundled Python not found." >&2
@@ -198,7 +199,7 @@ set -euo pipefail
 ROOT_DIR="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 PYTHON_BIN="\$ROOT_DIR/python/bin/python3"
 if [[ ! -x "\$PYTHON_BIN" ]]; then
-  PYTHON_BIN="\$(find "\$ROOT_DIR/python/bin" -maxdepth 1 -type f -name 'python3*' | head -n 1)"
+  PYTHON_BIN="\$(find "\$ROOT_DIR/python/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
 fi
 if [[ -z "\$PYTHON_BIN" || ! -x "\$PYTHON_BIN" ]]; then
   echo "[ASCENDS] ERROR: bundled Python not found." >&2
