@@ -45,7 +45,7 @@
   <section id="why-section" class="step-card" aria-labelledby="why-title">
     {% if train_error and error_section == "why" %}<div class="notice notice-error">{{ train_error }}</div>{% endif %}
     <h2 id="why-title" class="step-card-title"><span class="step-card-num">2</span> Which inputs drive it, and which way?</h2>
-    <form action="/train/shap" method="post" class="form-row" hx-post="/train/shap" hx-target="#why-section" hx-select="#why-section" hx-swap="outerHTML" data-loading="true" data-loading-msg="Computing feature effects… (can take 30s+ for large datasets)">
+    <form action="/train/shap" method="post" class="form-row" hx-post="/train/shap" hx-target="#why-section" hx-select="#why-section" hx-swap="outerHTML show:#why-section:top" data-loading="true" data-loading-msg="Computing feature effects… (can take 30s+ for large datasets)">
       <input type="hidden" name="ws_id" value="{{ ws_id }}">
       <label for="shap-samples">Rows to explain</label>
       <input id="shap-samples" name="max_samples" class="input" type="number" min="50" max="5000" step="50" value="300">
@@ -95,7 +95,7 @@
       <figure class="plot-box"><img src="{{ learning_curve_url }}" alt="Learning curve"></figure>
       <div class="notice notice-info">{{ learning_curve_advice }}</div>
     {% else %}
-      <form action="/train/learning-curve" method="post" class="form-row" hx-post="/train/learning-curve" hx-target="#more-section" hx-select="#more-section" hx-swap="outerHTML" data-loading="true" data-loading-msg="Retraining on growing subsets…">
+      <form action="/train/learning-curve" method="post" class="form-row" hx-post="/train/learning-curve" hx-target="#more-section" hx-select="#more-section" hx-swap="outerHTML show:#more-section:top" data-loading="true" data-loading-msg="Retraining on growing subsets…">
         <input type="hidden" name="ws_id" value="{{ ws_id }}">
         <button class="btn btn-sm btn-primary" type="submit">Draw the learning curve</button>
       </form>
@@ -110,7 +110,7 @@
     {% if comparison %}
       {% include "_model_comparison.html" %}
     {% else %}
-      <form action="/train/compare" method="post" class="form-row" hx-post="/train/compare" hx-target="#compare-section" hx-select="#compare-section" hx-swap="outerHTML" data-loading="true" data-loading-msg="Training every model on the same split…">
+      <form action="/train/compare" method="post" class="form-row" hx-post="/train/compare" hx-target="#compare-section" hx-select="#compare-section" hx-swap="outerHTML show:#compare-section:top" data-loading="true" data-loading-msg="Training every model on the same split…">
         <input type="hidden" name="ws_id" value="{{ ws_id }}">
         <button class="btn btn-sm btn-primary" type="submit">Compare all models</button>
       </form>

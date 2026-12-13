@@ -427,5 +427,6 @@ app.include_router(
         runs_dir=RUNS_DIR,
         list_saved_runs=_list_saved_runs,
         slugify_name=_slugify_name,
+        workspace_target=lambda ws: _load_manifest(ws).get("target"),
     )
 )

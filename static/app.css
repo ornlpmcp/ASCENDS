@@ -2,7 +2,7 @@
 [hidden] { display: none !important; }
 
 /* Anchored sections stop below the sticky step tabs. */
-#columns, #analysis, #train-outcome, #practice, #missions { scroll-margin-top: 64px; }
+#columns, #analysis, #train-outcome, #practice, #missions, #why-section, #more-section, #compare-section { scroll-margin-top: 64px; }
 
 :root {
   /* === Color: Gray Scale === */
@@ -561,7 +561,7 @@ nav a:hover { color:var(--accent); }
 .corr-3 { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; }
 .corr-3 .col { display: flex; flex-direction: column; min-width: 0; }
 .corr-3 .col-left  { flex: 0 0 clamp(310px, 23vw, 360px); max-width: none; }
-.corr-3 .col-mid   { flex: 0 0 clamp(200px, 15vw, 260px); max-width: none; }
+.corr-3 .col-mid   { flex: 0 0 clamp(240px, 18vw, 300px); max-width: none; }
 .corr-3 .col-right { flex: 1 1 0; min-width: 0; max-width: none; }
 
 .feat-row {
@@ -1126,6 +1126,8 @@ fieldset.field label { margin-right: var(--space-3); }
   .home-hero { padding: 1.25rem 2rem; gap: var(--space-5); }
   .home-title { font-size: clamp(1.6rem, 3vw, 2.3rem); }
   .home-loop svg { max-width: 280px; }
+  /* Static plots (SHAP) fit the window instead of running past it. */
+  .step-card .plot-box img { width: auto; max-width: 100%; max-height: 72vh; margin: 0 auto; }
 }
 
 /* Missions: a quiet link at the right end of the step tabs, and a short Home section. */
@@ -1134,3 +1136,10 @@ fieldset.field label { margin-right: var(--space-3); }
 .home-more-link { margin: var(--space-3) 0 0; font-weight: 600; }
 .home .mission-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .home .mission-grid { grid-template-columns: 1fr; } }
+
+/* Explore column lists: no bullets and compact buttons, so column names are not cut off on a laptop. */
+.corr-3 .list { padding-left: 0; list-style: none; }
+.corr-3 .list li { padding: 5px 6px; }
+.corr-3 .subcard { padding: var(--space-2); }
+.corr-3 .feat-actions { gap: 4px; }
+.corr-3 .feat-actions .btn { padding: 3px 8px; }

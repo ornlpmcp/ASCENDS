@@ -167,6 +167,7 @@ def create_predict_router(
     runs_dir: Path,
     list_saved_runs: Callable[[], list[dict[str, Any]]],
     slugify_name: Callable[[str], str],
+    workspace_target: Optional[Callable[[str], Optional[str]]] = None,
 ) -> APIRouter:
     """Create routes for prediction page, prediction run, and CSV download."""
     router = APIRouter()
@@ -333,14 +334,19 @@ def create_predict_router(
         """Render Predict tab with saved runs and optional preselected run."""
         selected_run = run or request.query_params.get("run")
         saved_runs = list_saved_runs()
+        ws = await _ws_id(request)
+        target = workspace_target(ws) if (ws and workspace_target) else None
         if not selected_run and saved_runs:
-            # Start from the model saved most recently, usually the one just trained.
-            selected_run = _most_recent_run(saved_runs)
+            # Start from the newest saved model, but only one that predicts this
+            # workspace's target: a model for another dataset would mislead.
+            matching = [r for r in saved_runs if not target or r.get("target") == target]
+            selected_run = _most_recent_run(matching)
         ctx: dict[str, Any] = {
             "request": request,
-            "ws_id": await _ws_id(request),
+            "ws_id": ws,
             "saved_runs": saved_runs,
             "selected_run": selected_run,
+            "unsaved_target": target if (target and not selected_run) else None,
         }
         _add_generator_context(ctx, selected_run)
         return templates.TemplateResponse("predict.html", ctx)

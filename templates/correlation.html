@@ -121,7 +121,7 @@
         {% for c in all_columns %}
           <li>
             <div class="feat-row">
-              <span class="feat-name">{{ c }}</span>
+              <span class="feat-name" title="{{ c }}">{{ c }}</span>
               <div class="feat-actions">
                 <button
                   class="btn btn-sm"
@@ -181,7 +181,7 @@
                   {% for c in inputs %}
                     <li>
                       <div class="feat-row">
-                        <span class="feat-name">{{ c }}</span>
+                        <span class="feat-name" title="{{ c }}">{{ c }}</span>
                         <button class="btn btn-sm" type="submit" name="action" value="toggle_input:{{ c }}" {% if not ws_id %}disabled{% endif %}>✕</button>
                       </div>
                     </li>

@@ -9,7 +9,9 @@
 - Explore: the three panes fit the window without a sideways scrollbar, the page returns to where you clicked after each column change or run, and "Next: Train a model" appears once correlations are shown.
 - Home: practice datasets come right after the introduction.
 - Missions left the step tabs: a quiet link at the right end of the tabs, and three missions on Home after the practice datasets.
-- Plan next starts with the most recently saved model selected.
+- Plan next starts with the newest saved model for the current target, or says to save one first; it never preselects a model for another dataset.
+- Understand scrolls each new result (feature effects, learning curve, comparison) into view, and static plots fit a laptop screen.
+- Explore column lists drop the bullets and use smaller buttons, so column names are not cut off; hover shows a long name in full.
 - Laptop screens (768–860 px tall): a one-line page header, a shorter Home introduction, charts sized to the window, and the first rows of the data table folded away once a target is set, so the main button is on the first screen.
 
 ### Removed

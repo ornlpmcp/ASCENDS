@@ -22,6 +22,9 @@
               <option value="{{ run_name }}" {{ 'selected' if selected_run == run_name else '' }}>{{ run_name }}</option>
             {% endfor %}
           </select>
+          {% if unsaved_target %}
+            <small class="field-help">No saved model predicts {{ unsaved_target }} yet. On the Train page, use <strong>Save as</strong> under the result, then come back.</small>
+          {% endif %}
         </div>
         <div class="field">
           <label for="csvfile">Candidate CSV</label>
