@@ -1,6 +1,6 @@
 # ASCENDS Roadmap
 
-> Last updated: 2026-12-12 (v0.10.0). This file is the single checklist for planned work; `docs/TODO.md` points here.
+> Last updated: 2026-12-13 (v0.10.1). This file is the single checklist for planned work; `docs/TODO.md` points here.
 
 ## Design Philosophy
 
@@ -236,3 +236,4 @@ Accepted by the project lead on 2026-12-12.
 - [x] Classification GUI support, SHAP dual view, 50 MB upload limit, path traversal fix, `LAST_TRAIN` cache cap, assorted cleanup `v0.4.0 · 2026-04-11`
 - [x] Reliability release: artifact interoperability tests, CI, saved-run schema v2, shared model factory `v0.9.0 · 2026-07-15`
 - [x] Learn-by-doing release: experiment-loop step pages, baselines and data checks, uncertainty-ranked Plan next, neural-network ensemble with Apple MLX, missions and data cards, Windows-ready CSVs and CI, one-launcher bundles `v0.10.0 · 2026-12-12`
+- [x] Laptop-friendly layout: main buttons on the first screen of a 1366×768 laptop, sticky step tabs, Missions moved out of the step tabs, Plan next matches the saved model to the current target `v0.10.1 · 2026-12-13`

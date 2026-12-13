@@ -39,7 +39,7 @@ logger = logging.getLogger("ascends.gui")
 try:
     APP_VERSION = package_version("ascends")
 except PackageNotFoundError:
-    APP_VERSION = "0.10.0"
+    APP_VERSION = "0.10.1"
 
 app = FastAPI(title="ASCENDS GUI", version=APP_VERSION)
 

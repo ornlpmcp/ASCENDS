@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-13
+
 ### Changed
 
 - Step tabs stay at the top while a page scrolls, and step pages use more of a wide screen with a shorter header.
