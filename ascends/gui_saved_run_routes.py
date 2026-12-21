@@ -1,4 +1,12 @@
-"""Saved-run and report routes for the ASCENDS FastAPI GUI."""
+"""Saved-run and report routes for the ASCENDS FastAPI GUI.
+
+Purpose: save/delete runs and serve reports within the configured runs directory.
+Created: pre-existing; original date unknown. Header/update: 2026-12-21.
+Authoring agent/model: Codex; exact runtime identifier unavailable.
+Rationale: apply the existing safe run resolver to report requests.
+Inputs: GUI requests, trained records, workspace callbacks, and saved-run files.
+Outputs: HTTP responses and saved-run artifacts; invalid report paths return 404.
+"""
 
 from __future__ import annotations
 
@@ -370,10 +378,15 @@ def create_saved_run_router(
     @router.get("/runs/{run_name}/report.html", response_class=HTMLResponse)
     async def serve_report(run_name: str) -> HTMLResponse:
         """Serve the saved report.html for a run."""
-        report_path = runs_dir / run_name / "report.html"
-        if not report_path.exists():
+        try:
+            run_dir = _safe_run_dir(runs_dir, run_name)
+            report_path = (run_dir / "report.html").resolve()
+            if report_path.parent != run_dir or not report_path.is_file():
+                return HTMLResponse(content="Report not found.", status_code=404)
+            content = report_path.read_text(encoding="utf-8")
+        except (ValueError, OSError, RuntimeError):
             return HTMLResponse(content="Report not found.", status_code=404)
-        return HTMLResponse(content=report_path.read_text(encoding="utf-8"))
+        return HTMLResponse(content=content)
 
     @router.post("/train/delete", response_class=HTMLResponse)
     async def train_delete(

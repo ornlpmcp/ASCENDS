@@ -1,7 +1,14 @@
-"""Batch inference with manifest-based feature alignment."""
+"""Purpose: batch inference with manifest-based feature and numeric validation.
+Created: pre-existing; original authorship/date unknown. Updated: 2026-12-21.
+Authoring agent/model: Codex update; exact runtime model identifier unavailable.
+Rationale: prevent numeric strings/invalid values from becoming zero-filled features.
+Inputs: saved estimators/manifests and raw prediction DataFrames.
+Outputs: validated model frames and prediction CSVs; invalid values raise ValueError.
+"""
 
 import logging
 from typing import Any
+import numpy as np
 import pandas as pd
 from pathlib import Path
 
@@ -83,7 +90,10 @@ def _infer_legacy_inputs(
             feature
             for feature in features
             if str(feature).lower() == lower
-            or str(feature).lower().startswith(lower + "_")
+            or (
+                not pd.api.types.is_numeric_dtype(data[column])
+                and str(feature).lower().startswith(lower + "_")
+            )
         ]
         if not matches:
             continue
@@ -132,7 +142,19 @@ def prepare_prediction_frame(
                 "Re-train and save this model with ASCENDS 0.9.0 or later."
             )
 
-    pred_dummies = pd.get_dummies(normalized[raw_inputs], drop_first=False)
+    prepared = normalized[raw_inputs].copy()
+    # A raw column preserved in the encoded schema was numeric during fitting.
+    # Real categorical columns instead expand into <column>_<category> features.
+    for column in raw_inputs:
+        if column in feature_list:
+            numeric = pd.to_numeric(prepared[column], errors="coerce")
+            if not np.isfinite(numeric.to_numpy(dtype=float, na_value=np.nan)).all():
+                raise ValueError(
+                    f"Input column '{column}' must contain finite numeric values; "
+                    "missing or invalid numeric values were found."
+                )
+            prepared[column] = numeric
+    pred_dummies = pd.get_dummies(prepared, drop_first=False)
     ignored = sorted(set(pred_dummies.columns) - set(feature_list))
     if ignored:
         logger.warning(

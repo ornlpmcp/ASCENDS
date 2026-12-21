@@ -1,4 +1,10 @@
-"""Predict-tab routes for the ASCENDS FastAPI GUI."""
+"""Purpose: prediction and candidate-planning routes for the ASCENDS GUI.
+Created: pre-existing; original authorship/date unknown. Updated: 2026-12-21.
+Authoring agent/model: Codex update; exact runtime model identifier unavailable.
+Rationale: restore training feature names after case-insensitive input matching.
+Inputs: uploaded CSVs, saved manifests/models, candidate-generation forms.
+Outputs: prediction views/CSVs and planning summaries within saved-run directories.
+"""
 
 from __future__ import annotations
 
@@ -222,6 +228,7 @@ def create_predict_router(
             else:
                 aligned_cols = [mapping[feature] for feature in inputs]
                 df_aligned = df[aligned_cols].copy()
+                df_aligned.columns = inputs
                 for column in df_aligned.columns:
                     df_aligned[column] = pd.to_numeric(
                         df_aligned[column], errors="coerce"

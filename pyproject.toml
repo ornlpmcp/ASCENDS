@@ -1,6 +1,12 @@
+# Purpose: package metadata and dependencies for the ASCENDS toolkit.
+# Created: pre-existing; original authorship/date unknown. Updated: 2026-12-21.
+# Authoring agent/model: Codex update; exact runtime model identifier unavailable.
+# Rationale: identify the Codex-authored v0.10.2 review-fix patch.
+# Inputs: source package and platform dependency markers.
+# Outputs: installed ASCENDS distribution and CLI entry point.
 [project]
 name = "ascends"
-version = "0.10.1"
+version = "0.10.2"
 description = "ASCENDS local ML toolkit with modular FastAPI GUI and self-contained bundles"
 requires-python = ">=3.11,<3.14"
 dependencies = [
