@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-21
+
+### Fixed (Codex)
+
+These six review fixes were implemented by Codex on top of Claude's v0.10.1 implementation (baseline commit `53563f5`). The regression tests in `test/test_codex_review_fixes.py` identify this repair round; they do not attribute the pre-existing v0.10.0/0.10.1 features to Codex.
+
+- Numeric prediction inputs are converted explicitly; invalid or non-finite values raise an error instead of becoming zero-filled model features.
+- Workspace paths are validated before manifest access to prevent traversal or symlink escapes; saved-report paths receive the same containment protection.
+- Neural-network estimators reject non-finite input and invalid training dimensions instead of silently producing a class or truncating targets.
+- Integer candidate generation stays within the requested bounds and rejects ranges containing no feasible integer.
+- Multiclass nominal associations no longer depend on class names. Pearson/Spearman aggregate absolute one-vs-rest scores; distance correlation uses a one-hot class representation. Binary signed scores and regression semantics are preserved. Recompute earlier multiclass correlation results; saved prediction models remain loadable.
+- GUI prediction restores training-time column names after case-insensitive matching.
+
 ## [0.10.1] - 2026-12-13
 
 ### Changed

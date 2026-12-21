@@ -46,6 +46,21 @@ def test_numeric_prediction_converts_valid_strings():
     assert result["x"].tolist() == [4.0, 6.0]
 
 
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf, "NaN", "inf"])
+def test_numeric_prediction_rejects_nonfinite_values(value):
+    with pytest.raises(ValueError, match="finite numeric"):
+        prepare_prediction_frame(
+            pd.DataFrame({"x": [value]}), {"inputs": ["x"], "features": ["x"]}
+        )
+
+
+def test_legacy_prefix_cannot_substitute_a_different_numeric_column():
+    with pytest.raises(ValueError, match="Legacy manifest"):
+        prepare_prediction_frame(
+            pd.DataFrame({"heat": [100.0]}), {"features": ["heat_id"]}
+        )
+
+
 def test_workspace_path_rejects_escape(tmp_path, monkeypatch):
     import ascends_server as server
 
@@ -64,7 +79,9 @@ def test_nn_rejects_nan_instead_of_predicting_first_class():
 
     X = np.arange(24.0).reshape(12, 2)
     y = np.where(np.arange(12) > 5, "hi", "lo")
-    model = NeuralEnsembleClassifier(n_members=1, epochs=2, width=4, engine="cpu").fit(X, y)
+    model = NeuralEnsembleClassifier(n_members=1, epochs=2, width=4, engine="cpu").fit(
+        X, y
+    )
     with pytest.raises(ValueError, match="NaN|finite|nan"):
         model.predict([[np.nan, 0.0]])
 
@@ -75,14 +92,32 @@ def test_integer_candidates_reject_an_empty_feasible_range():
 
 
 def test_integer_candidates_stay_in_bounds():
-    frame = generate_candidates({"temperature": (2.2, 4.8)}, n=100, integer=["temperature"])
+    frame = generate_candidates(
+        {"temperature": (2.2, 4.8)}, n=100, integer=["temperature"]
+    )
     assert frame["temperature"].between(2.2, 4.8).all()
     assert set(frame["temperature"]) <= {3, 4}
 
 
+@pytest.mark.parametrize("method", ["lhs", "grid"])
+def test_integer_candidates_allow_one_feasible_value(method):
+    frame = generate_candidates(
+        {"temperature": (2.2, 3.8), "pressure": (0.1, 0.9)},
+        n=10,
+        method=method,
+        integer=["temperature"],
+    )
+    assert frame["temperature"].eq(3).all()
+    assert frame["pressure"].between(0.1, 0.9).all()
+
+
 def test_multiclass_association_is_invariant_to_nominal_label_names():
-    frame = pd.DataFrame({"x": np.tile([0.0, 1.0, 2.0], 10), "class": np.tile(["a", "b", "c"], 10)})
-    renamed = frame.assign(**{"class": frame["class"].map({"a": "b", "b": "a", "c": "c"})})
+    frame = pd.DataFrame(
+        {"x": np.tile([0.0, 1.0, 2.0], 10), "class": np.tile(["a", "b", "c"], 10)}
+    )
+    renamed = frame.assign(
+        **{"class": frame["class"].map({"a": "b", "b": "a", "c": "c"})}
+    )
     metrics = ["pearson", "spearman", "dcor"]
     before = run_correlation(frame, "class", "c", metrics)
     after = run_correlation(renamed, "class", "c", metrics)
@@ -93,13 +128,36 @@ def test_multiclass_association_is_invariant_to_nominal_label_names():
 def test_gui_numeric_prediction_renames_casefold_match(tmp_path):
     run = tmp_path / "saved"
     run.mkdir()
-    model = LinearRegression().fit(pd.DataFrame({"Feature": [1.0, 2.0, 3.0]}), [2.0, 4.0, 6.0])
+    model = LinearRegression().fit(
+        pd.DataFrame({"Feature": [1.0, 2.0, 3.0]}), [2.0, 4.0, 6.0]
+    )
     joblib.dump(model, run / "model.joblib")
-    (run / "manifest.json").write_text(json.dumps({"inputs": ["Feature"], "features": ["Feature"], "target": "y", "task": "r"}), encoding="utf-8")
+    (run / "manifest.json").write_text(
+        json.dumps(
+            {"inputs": ["Feature"], "features": ["Feature"], "target": "y", "task": "r"}
+        ),
+        encoding="utf-8",
+    )
     templates = Templates()
-    router = create_predict_router(templates=templates, runs_dir=tmp_path, list_saved_runs=lambda: [], slugify_name=lambda x: x)
-    handler = next(route.endpoint for route in router.routes if route.path == "/predict/run")
-    response = asyncio.run(handler(request=None, run_name="saved", csvfile=UploadFile(file=io.BytesIO(b"feature\n4\n5\n"), filename="input.csv"), goal="max"))
+    router = create_predict_router(
+        templates=templates,
+        runs_dir=tmp_path,
+        list_saved_runs=lambda: [],
+        slugify_name=lambda x: x,
+    )
+    handler = next(
+        route.endpoint for route in router.routes if route.path == "/predict/run"
+    )
+    response = asyncio.run(
+        handler(
+            request=None,
+            run_name="saved",
+            csvfile=UploadFile(
+                file=io.BytesIO(b"feature\n4\n5\n"), filename="input.csv"
+            ),
+            goal="max",
+        )
+    )
     assert response.status_code == 200
     assert templates.context.get("predict_errors") is None
     result = pd.read_csv(next((run / "predictions").glob("*.csv")))

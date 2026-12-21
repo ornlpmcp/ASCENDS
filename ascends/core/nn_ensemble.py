@@ -1,4 +1,9 @@
-"""Neural-network ensemble for Advanced mode (P3-07).
+"""Purpose: portable neural-network ensemble for Advanced mode (P3-07).
+Created: pre-existing; original date unknown. Validation update: 2026-12-21.
+Authoring agent/model: Codex; exact runtime identifier unavailable.
+Rationale: reject invalid fit/predict data before training or label selection.
+Inputs: finite feature arrays, single-output targets, and estimator parameters.
+Outputs: fitted NumPy weights, predictions, uncertainty, and class probabilities.
 
 Several small fully connected networks are trained from different random
 starts. Their average is the prediction; their disagreement is the
@@ -29,7 +34,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.preprocessing import LabelEncoder, StandardScaler
-from sklearn.utils.validation import check_is_fitted
+from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
 
 ENGINE_LABELS = {
     "mlx": "Apple MLX on the GPU",
@@ -356,8 +361,12 @@ class _NeuralEnsembleBase(BaseEstimator):
 
     def _member_outputs(self, X) -> np.ndarray:
         check_is_fitted(self, "members_")
-        Xs = self.x_scaler_.transform(np.asarray(X, dtype=float))
-        return np.stack([_forward(layers, Xs) for layers in self.members_])
+        X = check_array(X, dtype=float)
+        Xs = self.x_scaler_.transform(X)
+        outputs = np.stack([_forward(layers, Xs) for layers in self.members_])
+        if not np.isfinite(outputs).all():
+            raise ValueError("Neural ensemble outputs must be finite.")
+        return outputs
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
@@ -369,8 +378,8 @@ class NeuralEnsembleRegressor(RegressorMixin, _NeuralEnsembleBase):
     """Mean of several small networks; ``predict_std`` is their spread."""
 
     def fit(self, X, y):
-        X = np.asarray(X, dtype=float)
-        y = np.asarray(y, dtype=float).reshape(-1, 1)
+        X, y = check_X_y(X, y, dtype=float, y_numeric=True)
+        y = y.reshape(-1, 1)
         self.x_scaler_ = StandardScaler().fit(X)
         self.y_scaler_ = StandardScaler().fit(y)
         self._fit_members(self.x_scaler_.transform(X), self.y_scaler_.transform(y))
@@ -393,7 +402,13 @@ class NeuralEnsembleClassifier(ClassifierMixin, _NeuralEnsembleBase):
     _classify = True
 
     def fit(self, X, y):
-        X = np.asarray(X, dtype=float)
+        X, y = check_X_y(X, y, dtype=float)
+        # sklearn's object-array finite check catches NaN but not infinity.
+        if y.dtype.kind == "O" and any(
+            isinstance(label, (float, complex, np.number)) and not np.isfinite(label)
+            for label in y
+        ):
+            raise ValueError("Classification targets must be finite.")
         self.label_encoder_ = LabelEncoder().fit(y)
         self.classes_ = self.label_encoder_.classes_
         codes = self.label_encoder_.transform(y)
@@ -404,10 +419,13 @@ class NeuralEnsembleClassifier(ClassifierMixin, _NeuralEnsembleBase):
     def predict_proba(self, X) -> np.ndarray:
         logits = self._member_outputs(X)
         probs = np.stack([_softmax(z) for z in logits])
+        if not np.isfinite(probs).all():
+            raise ValueError("Neural ensemble probabilities must be finite.")
         return probs.mean(axis=0)
 
     def predict(self, X) -> np.ndarray:
-        return self.classes_[self.predict_proba(X).argmax(axis=1)]
+        probabilities = self.predict_proba(X)
+        return self.classes_[probabilities.argmax(axis=1)]
 
 
 def describe(est: Any) -> Optional[dict[str, Any]]:

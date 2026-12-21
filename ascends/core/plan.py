@@ -1,4 +1,9 @@
-"""Plan next: score candidate conditions with a saved model.
+"""Purpose: score candidate conditions and generate bounded experimental inputs.
+Created: pre-existing; original authorship/date unknown. Updated: 2026-12-21.
+Authoring agent/model: Codex update; exact runtime model identifier unavailable.
+Rationale: keep integer candidate generation inside user-specified feasible bounds.
+Inputs: fitted estimators, input ranges, candidate frames, goal and sampling mode.
+Outputs: prediction/spread/ranking frames and bounded generated candidates.
 
 Everything here works on a fitted estimator plus a frame of candidate rows
 already aligned to the model's inputs:
@@ -110,6 +115,17 @@ def generate_candidates(
     Inputs whose low equals high are held fixed. Whole-number inputs are rounded.
     """
     n = int(max(1, min(n, MAX_GENERATED)))
+    integer_columns = set(integer or [])
+    feasible_ranges = {}
+    for column, (low, high) in ranges.items():
+        if not np.isfinite([low, high]).all() or low > high:
+            raise ValueError(f"{column}: ranges must be finite with low <= high.")
+        if column in integer_columns:
+            low, high = float(np.ceil(low)), float(np.floor(high))
+            if low > high:
+                raise ValueError(f"{column}: no integer values exist within the chosen range.")
+        feasible_ranges[column] = (low, high)
+    ranges = feasible_ranges
     columns = list(ranges)
     varying = [c for c in columns if ranges[c][1] > ranges[c][0]]
     data: dict[str, np.ndarray] = {}

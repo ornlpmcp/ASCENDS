@@ -1,3 +1,10 @@
+{# Purpose: Explore data selection and association results.
+Created: pre-existing; original date unknown. Updated: 2026-12-21.
+Authoring agent/model: Codex update; exact runtime identifier unavailable.
+Rationale: explain the nominal multiclass association definition beside the scores.
+Inputs: correlation route context and selected task/metrics.
+Outputs: rendered Explore page and correlation forms.
+#}
 {% extends "base.html" %}
 {% block title %}ASCENDS — Explore{% endblock %}
 {% block content %}
@@ -239,6 +246,9 @@
               <label><input type="checkbox" name="metrics" value="mi" checked> MI</label>
               <label><input type="checkbox" name="metrics" value="dcor" checked> dCor</label>
             </div>
+            {% if current_task == 'c' %}
+              <p class="field-help">For three or more classes, Pearson and Spearman summarize absolute one-vs-rest associations, weighted by class frequency. dCor compares one-hot class vectors. These scores do not assign an order to class names.</p>
+            {% endif %}
             <div class="toolbar inline">
               <label><strong>Task:</strong></label>
               <label>

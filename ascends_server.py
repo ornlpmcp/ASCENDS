@@ -1,12 +1,21 @@
+"""Purpose: serve the ASCENDS GUI and workspace manifests.
+Created: pre-existing; original date unknown. Header/update: 2026-12-21.
+Authoring agent/model: Codex; exact runtime identifier unavailable.
+Rationale: enforce a shared workspace boundary for manifest reads and writes.
+Inputs: GUI HTTP requests, workspace identifiers, and local application files.
+Outputs: HTTP responses and workspace artifacts; invalid paths raise ValueError.
+"""
+
 from __future__ import annotations
 
 import logging
+import re
 from importlib.metadata import PackageNotFoundError, version as package_version
 from pathlib import Path
 import json
 from typing import Optional, Dict, Any
 from fastapi import Form, Request
-from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse, PlainTextResponse
 import pandas as pd
 from urllib.parse import quote
 
@@ -63,9 +72,28 @@ STATIC_DIR = BASE_DIR / "static"
 WORKSPACE_DIR = BASE_DIR / "workspace"
 UPLOADS_DIR = WORKSPACE_DIR / "uploads"
 
+
+class InvalidWorkspaceID(ValueError):
+    """An invalid identifier or a workspace path outside the configured root."""
+
+
+@app.exception_handler(InvalidWorkspaceID)
+async def _invalid_workspace(request: Request, exc: InvalidWorkspaceID):
+    return PlainTextResponse("Invalid workspace ID.", status_code=400)
+
+
 def _ws_dir(ws_id: str) -> Path:
-    """Workspace directory for a given session id."""
-    return WORKSPACE_DIR / ws_id
+    """Resolve one workspace identifier without following links outside its root."""
+    if not isinstance(ws_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", ws_id):
+        raise InvalidWorkspaceID("Invalid workspace ID.")
+    try:
+        root = WORKSPACE_DIR.resolve()
+        target = (root / ws_id).resolve()
+    except (OSError, RuntimeError) as exc:
+        raise InvalidWorkspaceID("Invalid workspace ID.") from exc
+    if target.parent != root:
+        raise InvalidWorkspaceID("Invalid workspace ID.")
+    return target
 
 TEMPLATES_DIR.mkdir(exist_ok=True)
 STATIC_DIR.mkdir(exist_ok=True)
@@ -120,7 +148,14 @@ templates.env.filters["basename"] = lambda value: Path(str(value)).name if value
 
 
 def _manifest_path(ws_id: str) -> Path:
-    return _ws_dir(ws_id) / "manifest.json"
+    workspace = _ws_dir(ws_id)
+    try:
+        manifest = (workspace / "manifest.json").resolve()
+    except (OSError, RuntimeError) as exc:
+        raise InvalidWorkspaceID("Invalid workspace ID.") from exc
+    if manifest.parent != workspace:
+        raise InvalidWorkspaceID("Invalid workspace ID.")
+    return manifest
 
 
 def _save_manifest(ws_id: str, data: Dict[str, Any]) -> None:

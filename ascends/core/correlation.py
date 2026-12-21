@@ -1,11 +1,20 @@
-"""Correlation analysis (Pearson, Spearman, MI, dCor)."""
+"""Purpose: shared GUI/CLI correlation analysis (Pearson, Spearman, MI, dCor).
+Created: pre-existing; original date unknown. Header/update: 2026-12-21.
+Authoring agent/model: Codex; exact runtime identifier unavailable.
+Rationale: score nominal multiclass targets without imposing arbitrary order.
+Inputs: numeric features, targets, task and metric options.
+Outputs: finite association scores and ranked tables; multiclass log notice.
+"""
 
+import logging
 from ascends.utils.validation import canonicalize_task
 from typing import Dict, List
 import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 from sklearn.feature_selection import mutual_info_regression, mutual_info_classif
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_neighbors(n: int, default: int = 3) -> int:
@@ -14,7 +23,7 @@ def _safe_neighbors(n: int, default: int = 3) -> int:
 
 
 def _encode_target(target: pd.Series, task: str) -> pd.Series:
-    """Return a numeric target series suitable for association metrics."""
+    """Return numeric values; classification codes identify classes, not order."""
     if task != "classification":
         return pd.to_numeric(target, errors="coerce")
 
@@ -73,18 +82,43 @@ def score_feature(
     y_values: np.ndarray,
     task: str,
     mi_neighbors: int = 3,
+    *,
+    nominal_target: bool = False,
 ) -> float:
     """Association between one input and the target on aligned complete cases.
 
     A constant input (or constant target) has no association and scores 0.0.
     MI uses a fixed random state and dCor subsamples very large data, so the
     GUI and CLI report identical, repeatable numbers.
+
+    For classification with K >= 3 classes, Pearson
+    and Spearman return sum_k (n_k / n) * abs(corr(x, 1[y == k])). Spearman
+    uses average ranks, including ties in the binary indicator. These are
+    nonnegative one-vs-rest association summaries, not signed ordinal
+    correlations. dCor uses Euclidean distances between one-hot class vectors
+    (zero within a class, sqrt(2) between classes), including when subsampling.
+    ``nominal_target=True`` preserves these definitions when a globally
+    multiclass target has fewer classes in a feature's complete cases; weights
+    are still computed from those complete cases. Without the flag, class
+    count is inferred locally. All three are invariant to class renaming.
+    Genuinely binary classification retains
+    the existing signed Pearson/Spearman on sorted class codes and scalar dCor.
+    MI continues to treat class codes as categorical labels.
     """
     task = canonicalize_task(task)
     _require_samples(metric, feature, len(x_values))
     if np.ptp(x_values) == 0 or np.ptp(y_values) == 0:
         return 0.0
-    if metric == "pearson":
+    classes, counts = np.unique(y_values, return_counts=True)
+    nominal = task == "classification" and (nominal_target or len(classes) >= 3)
+    if nominal and metric in {"pearson", "spearman"}:
+        correlate = pearsonr if metric == "pearson" else spearmanr
+        score = sum(
+            (count / len(y_values))
+            * abs(correlate(x_values, (y_values == label).astype(float))[0])
+            for label, count in zip(classes, counts)
+        )
+    elif metric == "pearson":
         score, _ = pearsonr(x_values, y_values)
     elif metric == "spearman":
         score, _ = spearmanr(x_values, y_values)
@@ -104,7 +138,12 @@ def score_feature(
         # fresh install), which would otherwise slow every app start.
         import dcor
 
-        score = dcor.distance_correlation(x_values, y_values)
+        dcor_target = (
+            (y_values[:, None] == classes[None, :]).astype(float)
+            if nominal
+            else y_values
+        )
+        score = dcor.distance_correlation(x_values, dcor_target)
     else:
         raise ValueError(f"Unsupported correlation metric: {metric!r}")
     return _finite_score(metric, feature, float(score))
@@ -122,6 +161,8 @@ def compute_correlations(
 
     Returns ``{metric: DataFrame(feature, score)}`` sorted by strength
     (absolute value for signed metrics). Shared by the GUI and the CLI.
+    The full nonmissing target determines binary versus multiclass semantics;
+    each feature's aligned complete cases determine class frequencies.
     """
     task = canonicalize_task(task)
     if target not in df.columns:
@@ -131,11 +172,33 @@ def compute_correlations(
         raise ValueError(f"Unsupported correlation metrics: {sorted(unknown)}")
 
     y = _encode_target(df[target], task)
+    nominal_target = task == "classification" and y.nunique() >= 3
+    if nominal_target:
+        logger.info(
+            "Nominal multiclass association (>=3 classes in the full target): "
+            "Pearson/Spearman = class-frequency-weighted mean absolute "
+            "one-vs-rest correlation; dCor = Euclidean one-hot class-vector "
+            "distance correlation. Class codes impose no ordinal order; MI "
+            "remains categorical. Weights use each feature's complete cases, "
+            "even if only two classes remain. Only genuinely binary targets "
+            "retain signed Pearson/Spearman."
+        )
     pairs = {feature: _complete_cases(df[feature], y) for feature in inputs}
     out: Dict[str, pd.DataFrame] = {}
     for metric in metrics:
         rows = [
-            (feature, score_feature(metric, feature, x, yv, task, mi_neighbors))
+            (
+                feature,
+                score_feature(
+                    metric,
+                    feature,
+                    x,
+                    yv,
+                    task,
+                    mi_neighbors,
+                    nominal_target=nominal_target,
+                ),
+            )
             for feature, (x, yv) in pairs.items()
         ]
         table = pd.DataFrame(rows, columns=["feature", "score"])
@@ -167,5 +230,7 @@ def run_correlation(
     for metric, table in tables.items():
         if topk:
             table = table.head(topk)
-        results[metric] = {str(f): float(v) for f, v in zip(table["feature"], table["score"])}
+        results[metric] = {
+            str(f): float(v) for f, v in zip(table["feature"], table["score"])
+        }
     return results
